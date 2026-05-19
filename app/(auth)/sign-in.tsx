@@ -1,7 +1,7 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Text } from '@/components/Text';
 import { Logo } from '@/branding/Logo';
@@ -42,13 +42,25 @@ export default function SignInScreen() {
     setBusy(true);
     try {
       await signIn();
-      routeAfterSignIn(return_to);
+      // On native, signIn() resolves once the OAuth modal closes and the
+      // session is established — at that point routeAfterSignIn pops the
+      // sign-in screen off the stack. On web, signInWithOAuth queues a
+      // full-page redirect to accounts.google.com and resolves; routing
+      // here would race history.back() against that queued nav and
+      // cancel the redirect. The /auth/callback page owns post-OAuth
+      // routing on web (it sees the `code=...` URL param after Google
+      // bounces back), so this screen does nothing further on web.
+      if (Platform.OS !== 'web') {
+        routeAfterSignIn(return_to);
+      }
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'unknown';
       // If a session got minted by a parallel code path, treat as success.
       const { data } = await supabase.auth.getSession();
       if (data.session) {
-        routeAfterSignIn(return_to);
+        if (Platform.OS !== 'web') {
+          routeAfterSignIn(return_to);
+        }
         return;
       }
       if (!shouldSuppress(msg)) {
