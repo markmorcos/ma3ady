@@ -1,0 +1,44 @@
+/*
+ * Web-only canvas. Imported from app/_layout.tsx; native builds ignore
+ * .css imports.
+ *
+ * The centered max-width Stack screens in (auth) / (onboarding) /
+ * (public) expose two layers behind them:
+ *   1. The html / body element — defaults to white in browsers.
+ *   2. react-navigation's NavigationContainer screen wrapper, which
+ *      paints an inline `background-color: rgb(242, 242, 242)`
+ *      (DefaultTheme.background). Driving its theme via context didn't
+ *      reliably propagate through Expo Router's outer container, so we
+ *      override the inline style with an attribute selector instead.
+ *
+ * Bg values come from `buildPalette('#0F766E', mode).surface` — the
+ * default ma3ady brand. Per-tenant brand hues shift these by a few
+ * units of L/C in OKLCH space; barely visible on the side strips.
+ */
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: #f4faf9;
+}
+
+div[style*='background-color: rgb(242, 242, 242)'] {
+  background-color: #f4faf9 !important;
+}
+
+@media (prefers-color-scheme: dark) {
+  html,
+  body {
+    background-color: #040808;
+  }
+  div[style*='background-color: rgb(242, 242, 242)'] {
+    background-color: #040808 !important;
+  }
+}
+
+#root {
+  display: flex;
+  flex: 1;
+  min-height: 100vh;
+}
