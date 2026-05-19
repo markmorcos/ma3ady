@@ -10,9 +10,13 @@ import { MisconfiguredScreen } from '@/components/MisconfiguredScreen';
 import { RootErrorBoundary } from '@/components/RootErrorBoundary';
 import { ToastViewport } from '@/components/Toast';
 import { ThemeProvider, useTheme } from '@/design/ThemeProvider';
-import { useDocumentBackground } from '@/design/useDocumentBackground';
 import { setupGlobalHandlers } from '@/services/observability/setupGlobalHandlers';
 import { useAppStore } from '@/state/appStore';
+// Web-only: paints html/body + overrides react-navigation's default
+// screen-wrapper bg so the centered max-width Stack screens don't
+// leak light bars on either side. Metro's web bundler resolves the
+// `.css` import directly; native bundles ignore it.
+import '@/styles/global.css';
 
 setupGlobalHandlers();
 
@@ -24,11 +28,11 @@ function I18nProvider({ children }: { children: ReactNode }) {
 
 function ThemedSafeArea({ children }: { children: ReactNode }) {
   const theme = useTheme();
-  // On web, the centered max-width screen wrappers in each route group
-  // expose the browser's default white html/body background on either
-  // side of the column — looks especially wrong in dark mode. Paint
-  // the document with the theme bg so the canvas is seamless.
-  useDocumentBackground(theme.colors.bg);
+  // Background canvas is painted by app/+html.tsx — CSS in the document
+  // head with prefers-color-scheme rules covers both react-navigation's
+  // default screen wrapper bg (the rgb(242, 242, 242) leak on either
+  // side of the max-width-centered columns) and the html element itself
+  // before React mounts.
   return (
     <SafeAreaView
       edges={['top', 'bottom']}
