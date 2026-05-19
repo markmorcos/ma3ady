@@ -30,8 +30,10 @@ export async function signInWithGoogle(): Promise<void> {
     options: { redirectTo },
   });
   if (error) throw error;
-  // The browser is navigating away; the next page is Google's consent
-  // screen. This function never resolves in the normal sense.
+  // signInWithOAuth has set `window.location.href = google_url` — the
+  // browser will navigate away momentarily. We resolve normally; the
+  // sign-in screen branches on Platform.OS and skips any post-signIn
+  // routing on web, so nothing races the queued nav.
 }
 
 // On web, `detectSessionInUrl: true` exchanges the code in the
