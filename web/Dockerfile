@@ -33,9 +33,24 @@ ENV EXPO_PUBLIC_SUPABASE_ANON_KEY=$EXPO_PUBLIC_SUPABASE_ANON_KEY
 RUN pnpm expo export --platform web --output-dir dist
 
 FROM nginx:alpine AS runner
+
+# Apple Universal Links require the real Team ID in `appIDs`. The committed
+# `apple-app-site-association` file holds a `REPLACE_TEAM_ID` placeholder so
+# the repo stays public-safe; the prod/preview deployment manifests inject
+# the secret via this build-arg and we substitute it once at image build.
+ARG IOS_TEAM_ID=REPLACE_TEAM_ID
+
 COPY web/nginx.conf /etc/nginx/conf.d/default.conf
 COPY --from=builder /app/dist /usr/share/nginx/html
 COPY web/public/.well-known /usr/share/nginx/html/.well-known
+
+RUN if [ "$IOS_TEAM_ID" != "REPLACE_TEAM_ID" ]; then \
+      sed -i "s/REPLACE_TEAM_ID/${IOS_TEAM_ID}/g" \
+        /usr/share/nginx/html/.well-known/apple-app-site-association ; \
+    else \
+      echo "WARN: IOS_TEAM_ID build-arg not set — Apple Universal Links will not validate." ; \
+    fi
+
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
   CMD wget -qO- http://127.0.0.1:8080/ > /dev/null || exit 1

@@ -23,6 +23,14 @@ services:
           secretKeyRef:
             name: supabase-anon-key
             key: SUPABASE_ANON_KEY
+      # Apple Universal Links require the real Team ID baked into the
+      # .well-known/apple-app-site-association file at app.ma3ady.com. The
+      # Dockerfile substitutes this build-arg into the AASA placeholder.
+      - name: IOS_TEAM_ID
+        valueFrom:
+          secretKeyRef:
+            name: ios-team-id
+            key: IOS_TEAM_ID
 
     env:
       - name: NODE_ENV

@@ -6,7 +6,6 @@ describe('registerForPush (web stub)', () => {
   });
 
   it('deactivatePushToken is a no-op', async () => {
-    await expect(deactivatePushToken('whatever')).resolves.toBeUndefined();
-    await expect(deactivatePushToken(null)).resolves.toBeUndefined();
+    await expect(deactivatePushToken()).resolves.toBeUndefined();
   });
 });

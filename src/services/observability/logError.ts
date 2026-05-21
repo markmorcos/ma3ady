@@ -1,6 +1,7 @@
 import Constants from 'expo-constants';
 import { Platform } from 'react-native';
 import { supabase } from '@/services/api/supabase';
+import { useTenantStore } from '@/state/tenantStore';
 
 export type ClientErrorKind =
   | 'boundary'
@@ -49,6 +50,14 @@ export async function logError(error: unknown, opts: LogErrorOptions): Promise<v
 
     const payload: Record<string, unknown> = { ...(opts.context ?? {}) };
 
+    // Default to the active tenant from the store so callers don't have to
+    // thread tenantId through every layer. Explicit `opts.tenantId` (even
+    // null, e.g. on a public-booking error) still wins.
+    const fallbackTenantId =
+      opts.tenantId === undefined
+        ? (useTenantStore.getState().currentTenantId ?? undefined)
+        : (opts.tenantId ?? undefined);
+
     await supabase.functions.invoke('report-client-error', {
       body: {
         kind: opts.kind,
@@ -58,7 +67,7 @@ export async function logError(error: unknown, opts: LogErrorOptions): Promise<v
         app_version: appVersion(),
         platform: Platform.OS,
         locale: undefined,
-        tenant_id: opts.tenantId ?? undefined,
+        tenant_id: fallbackTenantId,
       },
     });
   } catch (innerErr) {

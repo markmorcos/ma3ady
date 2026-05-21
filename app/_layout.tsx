@@ -10,6 +10,7 @@ import { MisconfiguredScreen } from '@/components/MisconfiguredScreen';
 import { RootErrorBoundary } from '@/components/RootErrorBoundary';
 import { ToastViewport } from '@/components/Toast';
 import { ThemeProvider, useTheme } from '@/design/ThemeProvider';
+import { useNotificationDeepLink } from '@/services/notifications/notificationHandler';
 import { setupGlobalHandlers } from '@/services/observability/setupGlobalHandlers';
 import { useAppStore } from '@/state/appStore';
 // Web-only: paints html/body + overrides react-navigation's default
@@ -22,7 +23,12 @@ setupGlobalHandlers();
 
 void SplashScreen.preventAutoHideAsync().catch(() => undefined);
 
-function I18nProvider({ children }: { children: ReactNode }) {
+function NotificationDeepLinks({ children }: { children: ReactNode }) {
+  // Routes notification taps to the right screen. Native-only side effect;
+  // the web stub is a no-op until Web Push lands. Lives in a child component
+  // (not in `RootLayout` body) so the hook runs inside the navigation tree
+  // and `router` is wired.
+  useNotificationDeepLink();
   return <>{children}</>;
 }
 
@@ -94,12 +100,12 @@ export default function RootLayout() {
       <RootErrorBoundary>
         <QueryClientProvider client={queryClient}>
           <ThemeProvider>
-            <I18nProvider>
+            <NotificationDeepLinks>
               <ThemedSafeArea>
                 <ThemedStack />
                 <ToastViewport />
               </ThemedSafeArea>
-            </I18nProvider>
+            </NotificationDeepLinks>
           </ThemeProvider>
         </QueryClientProvider>
       </RootErrorBoundary>

@@ -30,10 +30,20 @@ export default function ServicesScreen() {
   });
 
   const toggleActive = useMutation({
-    mutationFn: ({ id, active }: { id: string; active: boolean }) =>
-      setServiceActive(id, active),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin-services', tenant?.id] });
+    mutationFn: ({
+      id,
+      active,
+      tenantId,
+    }: {
+      id: string;
+      active: boolean;
+      // Captured at mutate() time so the invalidate hits the right cache
+      // key even if the user has since switched tenants while the request
+      // was in flight.
+      tenantId: string;
+    }) => setServiceActive(id, active).then((res) => ({ res, tenantId })),
+    onSuccess: ({ tenantId }) => {
+      void queryClient.invalidateQueries({ queryKey: ['admin-services', tenantId] });
     },
   });
 
@@ -92,7 +102,10 @@ export default function ServicesScreen() {
                 <Switch
                   value={item.active}
                   disabled={!canEdit || toggleActive.isPending}
-                  onValueChange={(v) => toggleActive.mutate({ id: item.id, active: v })}
+                  onValueChange={(v) => {
+                    if (!tenant?.id) return;
+                    toggleActive.mutate({ id: item.id, active: v, tenantId: tenant.id });
+                  }}
                 />
               </View>
             </Card>

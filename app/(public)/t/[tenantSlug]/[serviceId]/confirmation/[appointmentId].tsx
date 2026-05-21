@@ -48,6 +48,7 @@ export default function ConfirmationScreen() {
   const {
     tenantSlug,
     serviceId,
+    appointmentId,
     token,
     starts_at: startsAt,
   } = useLocalSearchParams<{
@@ -57,6 +58,12 @@ export default function ConfirmationScreen() {
     token: string;
     starts_at: string;
   }>();
+  // Short reference shown to the guest so a support agent (or the tenant
+  // staff) can look up the booking even if the manage token is lost.
+  const shortRef =
+    typeof appointmentId === 'string' && appointmentId.length >= 8
+      ? appointmentId.slice(0, 8).toUpperCase()
+      : null;
 
   const { data: tenant } = useQuery({
     queryKey: ['tenant', tenantSlug],
@@ -100,7 +107,12 @@ export default function ConfirmationScreen() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={t('common.close')}
-            onPress={() => router.replace('/')}
+            onPress={() =>
+              router.replace({
+                pathname: '/(public)/t/[tenantSlug]',
+                params: { tenantSlug },
+              })
+            }
             hitSlop={8}
             style={styles.iconButton}
           >
@@ -224,6 +236,14 @@ export default function ConfirmationScreen() {
               <Text variant="bodySm" style={{ color: theme.colors.onSurfaceVariant }}>
                 {tenant.cancellation_policy ?? t('booking.policyDefault')}
               </Text>
+              {shortRef ? (
+                <Text
+                  variant="bodySm"
+                  style={{ color: theme.colors.onSurfaceVariant, marginTop: 6 }}
+                >
+                  {t('booking.referenceLabel', { ref: shortRef })}
+                </Text>
+              ) : null}
             </View>
           </View>
         </Card>

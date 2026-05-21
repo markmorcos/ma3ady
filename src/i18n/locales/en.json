@@ -114,6 +114,7 @@
     "cancelBooking": "Cancel booking",
     "reschedule": "Reschedule",
     "noSlots": "No times available.",
+    "slotsLoadFailed": "Couldn't load times. Check your connection and try again.",
     "noSlotsThisDay": "No times this day.",
     "tryNextWeek": "Try next week",
     "tryPreviousWeek": "Previous week",
@@ -170,6 +171,7 @@
     "shareBody": "Share this booking link so they can grab the next slot.",
     "policyTitle": "Cancellation policy",
     "policyDefault": "Need to change plans? You can cancel from the manage link any time.",
+    "referenceLabel": "Reference: {{ref}}",
     "saveToAccountCta": "Save to my account",
     "summaryDate": "Date",
     "summaryTime": "Time"
@@ -229,7 +231,17 @@
     "heatmapLegendClosed": "Closed",
     "heatmapLegendBlock": "Blocked",
     "heatmapLegendExtra": "Extra hours",
+    "heatmapSaving": "Saving",
     "heatmapTimezone": "Times shown in {{timezone}}",
+    "day": {
+      "mon": "Mon",
+      "tue": "Tue",
+      "wed": "Wed",
+      "thu": "Thu",
+      "fri": "Fri",
+      "sat": "Sat",
+      "sun": "Sun"
+    },
     "exceptions": "Exceptions",
     "exceptionsEmpty": "No exceptions yet",
     "blockOffTime": "Block off time",

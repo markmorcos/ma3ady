@@ -54,7 +54,12 @@ export default function SlotsScreen() {
     return e;
   }, [windowStart]);
 
-  const { data: slots = [], isFetching } = useQuery({
+  const {
+    data: slots = [],
+    isFetching,
+    isError,
+    refetch,
+  } = useQuery({
     queryKey: ['slots', tenantSlug, serviceId, windowStart.toISOString()],
     queryFn: () =>
       getAvailableSlots({
@@ -123,6 +128,20 @@ export default function SlotsScreen() {
         <View style={styles.center}>
           <ActivityIndicator color={theme.colors.brand[500]} />
         </View>
+      ) : isError ? (
+        <EmptyState
+          icon="alert-triangle"
+          title={t('booking.slotsLoadFailed')}
+          action={
+            <Button
+              label={t('common.retry')}
+              variant="secondary"
+              onPress={() => {
+                void refetch();
+              }}
+            />
+          }
+        />
       ) : slots.length === 0 ? (
         <EmptyState
           icon="calendar"

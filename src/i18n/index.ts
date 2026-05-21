@@ -16,17 +16,33 @@ export const resources = {
   ar: { translation: ar },
 } as const;
 
+function isSupported(code: string | null | undefined): code is SupportedLocale {
+  return !!code && (SUPPORTED_LOCALES as readonly string[]).includes(code);
+}
+
+// Resolve a best-guess locale *synchronously* so the first frame already
+// reflects the device language. `bootstrapI18n` may later override this
+// with a stored user preference once AsyncStorage resolves; until then,
+// Arabic-device users see Arabic strings instead of an English flash.
+function syncInitialLocale(): SupportedLocale {
+  try {
+    const device = Localization.getLocales()?.[0]?.languageCode ?? null;
+    if (isSupported(device)) return device;
+  } catch {
+    // fall through
+  }
+  const fallback = process.env.EXPO_PUBLIC_DEFAULT_LOCALE;
+  if (isSupported(fallback)) return fallback;
+  return 'en';
+}
+
 void i18nUse(initReactI18next).init({
-  lng: 'en',
+  lng: syncInitialLocale(),
   fallbackLng: 'en',
   resources,
   interpolation: { escapeValue: false },
   returnNull: false,
 });
-
-function isSupported(code: string | null | undefined): code is SupportedLocale {
-  return !!code && (SUPPORTED_LOCALES as readonly string[]).includes(code);
-}
 
 export async function resolveInitialLocale(): Promise<SupportedLocale> {
   const stored = await AsyncStorage.getItem(STORAGE_KEY_LANG);

@@ -8,6 +8,7 @@ type BookAppointmentArgs = {
   guestName: string;
   guestEmail: string;
   guestPhone?: string | null;
+  guestNotes?: string | null;
 };
 
 export class SlotTakenError extends Error {
@@ -44,6 +45,7 @@ export async function bookAppointment(args: BookAppointmentArgs): Promise<Bookin
     p_guest_name: args.guestName,
     p_guest_email: args.guestEmail,
     p_guest_phone: args.guestPhone ?? null,
+    p_guest_notes: args.guestNotes ?? null,
   });
 
   if (error) {

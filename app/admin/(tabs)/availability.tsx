@@ -106,11 +106,22 @@ export default function AvailabilityScreen() {
     return m;
   }, [rules.data]);
 
+  // Tenant-scoped cache keys are captured at mutate() time so the
+  // invalidate hits the right key even if the user switches tenants
+  // mid-flight. Returning the captured id from mutationFn passes it to
+  // onSuccess.
   const replace = useMutation({
-    mutationFn: ({ dow, bands }: { dow: number; bands: Band[] }) =>
-      bulkReplaceRulesForDay(tenant?.id ?? '', dow, bands),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin-rules', tenant?.id] });
+    mutationFn: ({
+      dow,
+      bands,
+      tenantId,
+    }: {
+      dow: number;
+      bands: Band[];
+      tenantId: string;
+    }) => bulkReplaceRulesForDay(tenantId, dow, bands).then(() => tenantId),
+    onSuccess: (tenantId) => {
+      void queryClient.invalidateQueries({ queryKey: ['admin-rules', tenantId] });
       showToast({ kind: 'success', message: t('admin.rulesSaved') });
       setEditing(null);
     },
@@ -126,18 +137,20 @@ export default function AvailabilityScreen() {
   const saveException = useMutation({
     mutationFn: async (input: typeof exceptionDraft) => {
       if (!tenant || !input) throw new Error('no tenant');
-      return upsertException({
+      const tenantId = tenant.id;
+      const result = await upsertException({
         id: input.id,
-        tenant_id: tenant.id,
+        tenant_id: tenantId,
         service_id: null,
         kind: input.kind,
         starts_at: new Date(input.starts_at).toISOString(),
         ends_at: new Date(input.ends_at).toISOString(),
         reason: input.reason.trim() || null,
       });
+      return { result, tenantId };
     },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin-exceptions', tenant?.id] });
+    onSuccess: ({ tenantId }) => {
+      void queryClient.invalidateQueries({ queryKey: ['admin-exceptions', tenantId] });
       showToast({ kind: 'success', message: t('admin.exceptionSaved') });
       setExceptionDraft(null);
     },
@@ -150,9 +163,12 @@ export default function AvailabilityScreen() {
   });
 
   const removeException = useMutation({
-    mutationFn: (id: string) => deleteException(id),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['admin-exceptions', tenant?.id] });
+    mutationFn: async ({ id, tenantId }: { id: string; tenantId: string }) => {
+      await deleteException(id);
+      return tenantId;
+    },
+    onSuccess: (tenantId) => {
+      void queryClient.invalidateQueries({ queryKey: ['admin-exceptions', tenantId] });
       showToast({ kind: 'success', message: t('admin.exceptionDeleted') });
     },
     onError: (err) => {
@@ -208,7 +224,7 @@ export default function AvailabilityScreen() {
   // otherwise add a 30-minute band and merge with neighbours. Pure band
   // math lives in `bandOps` and is unit-tested there.
   const onHeatmapCellPress = (uiDayIndex: number, startMinutes: number) => {
-    if (!canEdit) return;
+    if (!canEdit || !tenant?.id) return;
     const dow = UI_TO_DOW[uiDayIndex]!;
     const existing = bandsByDay.get(dow) ?? [];
     const endMinutes = startMinutes + 30;
@@ -219,7 +235,7 @@ export default function AvailabilityScreen() {
           ...existing,
           { start_time: toHHMMSS(startMinutes), end_time: toHHMMSS(endMinutes) },
         ]);
-    replace.mutate({ dow, bands: next });
+    replace.mutate({ dow, bands: next, tenantId: tenant.id });
   };
 
   // Long-press on any cell in a column opens the per-day band editor so a
@@ -347,7 +363,10 @@ export default function AvailabilityScreen() {
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={t('common.delete')}
-                    onPress={() => removeException.mutate(e.id)}
+                    onPress={() => {
+                      if (!tenant?.id) return;
+                      removeException.mutate({ id: e.id, tenantId: tenant.id });
+                    }}
                     hitSlop={8}
                   >
                     <Icon name="trash" size={18} color="danger" />
@@ -375,9 +394,14 @@ export default function AvailabilityScreen() {
           bands={editing.bands}
           saving={replace.isPending}
           onCancel={() => setEditing(null)}
-          onSave={(bands) =>
-            replace.mutate({ dow: UI_TO_DOW[editing.dayIndex]!, bands })
-          }
+          onSave={(bands) => {
+            if (!tenant?.id) return;
+            replace.mutate({
+              dow: UI_TO_DOW[editing.dayIndex]!,
+              bands,
+              tenantId: tenant.id,
+            });
+          }}
         />
       )}
     </ScrollView>

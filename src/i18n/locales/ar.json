@@ -114,6 +114,7 @@
     "cancelBooking": "إلغاء الحجز",
     "reschedule": "تغيير الموعد",
     "noSlots": "لا توجد مواعيد متاحة.",
+    "slotsLoadFailed": "تعذّر تحميل المواعيد. تأكّد من اتصالك وأعد المحاولة.",
     "noSlotsThisDay": "لا توجد مواعيد في هذا اليوم.",
     "tryNextWeek": "الأسبوع التالي",
     "tryPreviousWeek": "الأسبوع السابق",
@@ -170,6 +171,7 @@
     "shareBody": "شارك هذا الرابط ليحجزوا الموعد التالي.",
     "policyTitle": "سياسة الإلغاء",
     "policyDefault": "تحتاج لتغيير الموعد؟ تستطيع الإلغاء من رابط الإدارة في أي وقت.",
+    "referenceLabel": "المرجع: {{ref}}",
     "saveToAccountCta": "احفظ في حسابي",
     "summaryDate": "التاريخ",
     "summaryTime": "الوقت"
@@ -229,7 +231,17 @@
     "heatmapLegendClosed": "مغلق",
     "heatmapLegendBlock": "محظور",
     "heatmapLegendExtra": "ساعات إضافية",
+    "heatmapSaving": "جارٍ الحفظ",
     "heatmapTimezone": "المواعيد بتوقيت {{timezone}}",
+    "day": {
+      "mon": "إثنين",
+      "tue": "ثلاثاء",
+      "wed": "أربعاء",
+      "thu": "خميس",
+      "fri": "جمعة",
+      "sat": "سبت",
+      "sun": "أحد"
+    },
     "exceptions": "استثناءات",
     "exceptionsEmpty": "لا استثناءات بعد",
     "blockOffTime": "حجب وقت",

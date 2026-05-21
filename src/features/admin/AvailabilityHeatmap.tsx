@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
 import { useTheme } from '@/design/ThemeProvider';
 import { Text } from '@/components/Text';
@@ -98,6 +99,7 @@ export function AvailabilityHeatmap({
   saving,
 }: Props) {
   const theme = useTheme();
+  const { t } = useTranslation();
 
   const matrix = useMemo<CellState[][]>(() => {
     const out: CellState[][] = [];
@@ -128,7 +130,15 @@ export function AvailabilityHeatmap({
     return out;
   }, [rules, exceptions]);
 
-  const dayLabels = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const dayLabels = [
+    t('admin.day.mon'),
+    t('admin.day.tue'),
+    t('admin.day.wed'),
+    t('admin.day.thu'),
+    t('admin.day.fri'),
+    t('admin.day.sat'),
+    t('admin.day.sun'),
+  ];
 
   return (
     <View>
@@ -138,7 +148,7 @@ export function AvailabilityHeatmap({
             <ActivityIndicator
               size="small"
               color={theme.colors.primary}
-              accessibilityLabel="Saving"
+              accessibilityLabel={t('admin.heatmapSaving')}
             />
           ) : null}
         </View>
@@ -215,10 +225,16 @@ export function AvailabilityHeatmap({
       </View>
 
       <View style={styles.legend}>
-        <LegendSwatch color={theme.colors.primary} label="Open" />
-        <LegendSwatch color={theme.colors.surfaceContainerHighest} label="Closed" />
-        <LegendSwatch color={theme.colors.errorContainer} label="Block" />
-        <LegendSwatch color={theme.colors.successContainer} label="Extra" />
+        <LegendSwatch color={theme.colors.primary} label={t('admin.heatmapLegendOpen')} />
+        <LegendSwatch
+          color={theme.colors.surfaceContainerHighest}
+          label={t('admin.heatmapLegendClosed')}
+        />
+        <LegendSwatch color={theme.colors.errorContainer} label={t('admin.heatmapLegendBlock')} />
+        <LegendSwatch
+          color={theme.colors.successContainer}
+          label={t('admin.heatmapLegendExtra')}
+        />
       </View>
     </View>
   );
