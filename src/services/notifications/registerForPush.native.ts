@@ -68,13 +68,23 @@ export async function registerForPush(): Promise<string | null> {
 }
 
 /**
- * Marks a token as inactive on sign-out so the dispatcher stops sending to
- * a logged-out device. We don't delete the row — keeping it around lets us
+ * Marks the current device's Expo push token inactive so the backend
+ * dispatcher stops sending to a logged-out device. Called from
+ * `authStore.signOut`. We don't delete the row — keeping it around lets us
  * track multi-device patterns + reactivate cheaply on next sign-in.
+ *
+ * Resolves the current device token via `Notifications.getExpoPushTokenAsync`
+ * rather than requiring callers to remember the value across the auth
+ * boundary. Idempotent and never throws.
  */
-export async function deactivatePushToken(token: string | null): Promise<void> {
-  if (!token) return;
+export async function deactivatePushToken(): Promise<void> {
   try {
+    if (!Device.isDevice) return;
+    const existing = await Notifications.getPermissionsAsync();
+    if (!existing.granted) return;
+    const tokenResult = await Notifications.getExpoPushTokenAsync();
+    const token = tokenResult.data;
+    if (!token) return;
     await supabase
       .from('push_tokens')
       .update({ active: false })

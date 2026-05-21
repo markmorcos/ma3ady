@@ -4,9 +4,14 @@
 // callers can invoke without a Platform.OS branch.
 
 export async function registerForPush(): Promise<string | null> {
+  if (__DEV__) {
+    console.warn(
+      '[push] Web Push not implemented yet — notifications will only fire on iOS/Android. See TODO in registerForPush.web.ts.',
+    );
+  }
   return null;
 }
 
-export async function deactivatePushToken(_token: string | null): Promise<void> {
-  // no-op
+export async function deactivatePushToken(): Promise<void> {
+  // no-op — no token registered on web
 }

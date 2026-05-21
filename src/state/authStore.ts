@@ -3,6 +3,7 @@ import type { Session } from '@supabase/supabase-js';
 import { create } from 'zustand';
 import { supabase } from '@/services/api/supabase';
 import { signInWithGoogle as runGoogleSignIn } from '@/services/auth/googleSignIn';
+import { useTenantStore } from '@/state/tenantStore';
 import { type Profile } from '@/types/db';
 
 const STORAGE_KEY_TENANT_ID = 'app.tenantId';
@@ -59,14 +60,39 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       await runGoogleSignIn();
       await get().refresh();
+      // Hydrate memberships so routeAfterSignIn can compute the correct
+      // home (/admin vs /) from the user's role on this device. Without
+      // this the native happy-path resolves before /auth/callback runs
+      // its own refresh and an owner lands on / instead of /admin.
+      // Swallow errors — brand-new accounts have no memberships and the
+      // screens render that empty state gracefully.
+      try {
+        await useTenantStore.getState().refresh();
+      } catch (err) {
+        if (__DEV__) console.warn('[authStore] tenant refresh failed', err);
+      }
     } finally {
       set({ loading: false });
     }
   },
 
   signOut: async () => {
+    // Best-effort: tear down the device's push token before clearing the
+    // session so the backend dispatcher stops fanning notifications to a
+    // signed-out device. Must run before supabase.auth.signOut() because
+    // the update relies on the user's JWT for RLS. Failure must not block
+    // sign-out.
+    try {
+      const { deactivatePushToken } = await import(
+        '@/services/notifications/registerForPush'
+      );
+      await deactivatePushToken();
+    } catch (err) {
+      if (__DEV__) console.warn('[authStore] deactivate push token failed', err);
+    }
     await supabase.auth.signOut();
     await AsyncStorage.removeItem(STORAGE_KEY_TENANT_ID);
+    useTenantStore.getState().reset();
     set({ session: null, profile: null });
   },
 }));

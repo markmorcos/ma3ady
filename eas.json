@@ -21,7 +21,8 @@
         "EXPO_PUBLIC_EMAIL_DISPATCHER": "mock",
         "EXPO_PUBLIC_WHATSAPP_DISPATCHER": "mock",
         "EXPO_PUBLIC_PUSH_DISPATCHER": "mock",
-        "EXPO_PUBLIC_CLIENT_ERROR_SAMPLE_RATE": "1.0"
+        "EXPO_PUBLIC_CLIENT_ERROR_SAMPLE_RATE": "1.0",
+        "EXPO_PUBLIC_APP_HOST": "preview-app.ma3ady.com"
       }
     },
     "production": {
@@ -31,7 +32,8 @@
         "EXPO_PUBLIC_EMAIL_DISPATCHER": "real",
         "EXPO_PUBLIC_WHATSAPP_DISPATCHER": "real",
         "EXPO_PUBLIC_PUSH_DISPATCHER": "real",
-        "EXPO_PUBLIC_CLIENT_ERROR_SAMPLE_RATE": "0.1"
+        "EXPO_PUBLIC_CLIENT_ERROR_SAMPLE_RATE": "0.1",
+        "EXPO_PUBLIC_APP_HOST": "app.ma3ady.com"
       },
       "prebuildCommand": "node scripts/assert-real-dispatchers.js"
     }

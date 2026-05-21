@@ -543,6 +543,7 @@ export type Database = {
         Args: {
           p_guest_email: string
           p_guest_name: string
+          p_guest_notes?: string
           p_guest_phone?: string
           p_service_id: string
           p_starts_at: string

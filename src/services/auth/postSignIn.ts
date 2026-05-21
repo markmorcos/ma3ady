@@ -1,4 +1,5 @@
 import { Href, router } from 'expo-router';
+import { homeRouteForRole, useTenantStore } from '@/state/tenantStore';
 
 /**
  * Returns a safe internal path or undefined. Rejects anything that could
@@ -14,28 +15,35 @@ export function sanitizeReturnTo(raw: unknown): string | undefined {
 }
 
 /**
+ * Reads the active role straight from the tenant store. We can't use
+ * `useCurrentRole()` here because this runs outside React render, but
+ * the store snapshot is up-to-date by the time we land here (callback
+ * awaits `useTenantStore.refresh()` before calling routeAfterSignIn).
+ */
+function currentRoleFromStore() {
+  const { tenants, currentTenantId } = useTenantStore.getState();
+  if (!currentTenantId) return null;
+  return tenants.find((t) => t.id === currentTenantId)?.role ?? null;
+}
+
+/**
  * Routes the user after sign-in finishes.
  *
  * Policy:
  *   - If the caller passed an explicit `return_to`, replace the current
  *     (sign-in) screen with that path. This covers layout-redirect entries
  *     like `<Redirect href={{ pathname: '/sign-in', params: { return_to } }}/>`.
- *   - Otherwise, pop the sign-in screen off the stack rather than replacing
- *     it with `/`. This avoids leaving a duplicate home frame on the stack
- *     when the user came from `/ -> push /sign-in -> succeed` and then sees
- *     two `/` entries behind them.
- *   - If there's no stack to dismiss (e.g. user landed on /sign-in via
- *     deep link with no prior history), replace with the fallback.
+ *   - Otherwise, route to the role-appropriate home (`/admin` for staff,
+ *     `/` for everyone else). Without this, an owner/admin signing in from
+ *     the landing page lands on the customer home even though their role
+ *     belongs on the admin dashboard.
  */
-export function routeAfterSignIn(returnTo: unknown, fallback: string = '/'): void {
+export function routeAfterSignIn(returnTo: unknown): void {
   const sanitized = sanitizeReturnTo(returnTo);
   if (sanitized) {
     router.replace(sanitized as Href);
     return;
   }
-  if (router.canGoBack()) {
-    router.back();
-  } else {
-    router.replace(fallback as Href);
-  }
+  const home = homeRouteForRole(currentRoleFromStore());
+  router.replace(home as Href);
 }

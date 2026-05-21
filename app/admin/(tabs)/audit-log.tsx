@@ -33,6 +33,17 @@ export default function AuditLogScreen() {
       .finally(() => setLoading(false));
   }, [currentTenantId]);
 
+  if (!tenant) {
+    return (
+      <>
+        <Stack.Screen options={{ title: t('audit.title') }} />
+        <View style={[styles.container, { backgroundColor: theme.colors.bg }]}>
+          <EmptyState icon="alert-triangle" title={t('admin.noTenantSelected')} />
+        </View>
+      </>
+    );
+  }
+
   return (
     <>
       <Stack.Screen options={{ title: t('audit.title') }} />
@@ -53,7 +64,7 @@ export default function AuditLogScreen() {
             renderItem={({ item }) => (
               <AuditRow
                 event={item}
-                tenantTimezone={tenant?.timezone ?? null}
+                tenantTimezone={tenant.timezone}
                 expanded={expandedId === item.id}
                 onToggle={() => setExpandedId(expandedId === item.id ? null : item.id)}
               />

@@ -58,6 +58,7 @@ export default function BookScreen() {
         guestName: name.trim(),
         guestEmail: email.trim(),
         guestPhone: phone.trim() || null,
+        guestNotes: notes.trim() || null,
       });
       router.replace({
         pathname:
