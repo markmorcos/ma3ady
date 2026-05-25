@@ -4,6 +4,7 @@
       {
         "appIDs": ["REPLACE_TEAM_ID.com.ma3ady"],
         "components": [
+          { "/": "/t/*" },
           { "/": "/bookings/*" },
           { "/": "/admin/*" },
           { "/": "/manage/*" },
