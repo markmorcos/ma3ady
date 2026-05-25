@@ -26,11 +26,15 @@ services:
       # Apple Universal Links require the real Team ID baked into the
       # .well-known/apple-app-site-association file at app.ma3ady.com. The
       # Dockerfile substitutes this build-arg into the AASA placeholder.
-      - name: IOS_TEAM_ID
-        valueFrom:
-          secretKeyRef:
-            name: ios-team-id
-            key: IOS_TEAM_ID
+      # Commented out until the `ios-team-id` k8s secret is provisioned;
+      # the Dockerfile falls back to leaving REPLACE_TEAM_ID in place and
+      # logging a warning (Universal Links won't validate, share links
+      # still work — they just open Safari on iOS instead of the app).
+      # - name: IOS_TEAM_ID
+      #   valueFrom:
+      #     secretKeyRef:
+      #       name: ios-team-id
+      #       key: IOS_TEAM_ID
 
     env:
       - name: NODE_ENV

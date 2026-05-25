@@ -24,11 +24,12 @@ services:
             name: supabase-anon-key
             key: SUPABASE_ANON_KEY
       # Apple Universal Links — see web/deployment.yaml for context.
-      - name: IOS_TEAM_ID
-        valueFrom:
-          secretKeyRef:
-            name: ios-team-id
-            key: IOS_TEAM_ID
+      # Commented out until the `ios-team-id` k8s secret is provisioned.
+      # - name: IOS_TEAM_ID
+      #   valueFrom:
+      #     secretKeyRef:
+      #       name: ios-team-id
+      #       key: IOS_TEAM_ID
 
     env:
       - name: NODE_ENV
