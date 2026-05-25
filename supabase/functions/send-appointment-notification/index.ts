@@ -299,43 +299,100 @@ Deno.serve(
       }
     }
 
-    // Push — mock writes a row, real impl deferred.
-    if (!sentChannels.has('push')) {
-      const { title, body: pushBody } = pushContent(body.event, recipient.locale, vars);
-      const { data: row } = await admin
-        .from('notifications')
-        .insert({
-          appointment_id: appt.id,
-          channel: 'push',
-          event: body.event,
-          status: 'queued',
-          payload: { title, body: pushBody, locale: recipient.locale },
-        })
-        .select('id')
-        .single();
-      try {
+    // Push — fan out to every active native device for the recipient. Guest
+    // bookings (no `user_id`) and signed-in users with no registered devices
+    // skip cleanly without writing a `failed` row — absence of a device is
+    // not a delivery failure. Web tokens are excluded until web push ships.
+    if (!sentChannels.has('push') && appt.user_id) {
+      const { data: tokens } = await admin
+        .from('push_tokens')
+        .select('id, token')
+        .eq('user_id', appt.user_id)
+        .eq('active', true)
+        .in('platform', ['ios', 'android']);
+
+      if (tokens && tokens.length > 0) {
+        const { title, body: pushBody } = pushContent(body.event, recipient.locale, vars);
+        // `notificationHandler.native.ts` keys deep-link routing off
+        // `appointmentId`; keep the contract here.
+        const pushData = { appointmentId: appt.id, event: body.event };
+
+        const { data: row } = await admin
+          .from('notifications')
+          .insert({
+            appointment_id: appt.id,
+            channel: 'push',
+            event: body.event,
+            status: 'queued',
+            payload: {
+              title,
+              body: pushBody,
+              locale: recipient.locale,
+              deliveries: [],
+            },
+          })
+          .select('id')
+          .single();
+
         const dispatcher = getPushDispatcher();
-        const r = await dispatcher.send({
-          to: appt.user_id ?? '',
-          title,
-          body: pushBody,
-        });
+        type Delivery = {
+          token_id: string;
+          status: 'sent' | 'failed';
+          provider_id?: string;
+          error?: string;
+        };
+        const deliveries: Delivery[] = await Promise.all(
+          tokens.map(async (t): Promise<Delivery> => {
+            try {
+              const r = await dispatcher.send({
+                to: t.token,
+                title,
+                body: pushBody,
+                data: pushData,
+              });
+              return { token_id: t.id, status: 'sent', provider_id: r.provider_id };
+            } catch (err) {
+              const msg = err instanceof Error ? err.message : String(err);
+              // Expo reports a permanently-invalid token via
+              // `DeviceNotRegistered`; once that happens the token will never
+              // succeed again, so mark it inactive to stop the retry loop.
+              // `expo_push_invalid_token` is our own pre-flight check for a
+              // value that isn't shaped like an Expo token at all.
+              if (msg.includes('DeviceNotRegistered') || msg === 'expo_push_invalid_token') {
+                await admin.from('push_tokens').update({ active: false }).eq('id', t.id);
+              }
+              return { token_id: t.id, status: 'failed', error: msg };
+            }
+          }),
+        );
+
+        const firstSent = deliveries.find((d) => d.status === 'sent');
+        const allFailed = !firstSent;
+        const errorSummary = deliveries
+          .map((d) => d.error)
+          .filter((e): e is string => Boolean(e))
+          .join('; ')
+          .slice(0, 500);
+
         await admin
           .from('notifications')
           .update({
-            status: 'sent',
-            provider_id: r.provider_id,
-            sent_at: new Date().toISOString(),
+            status: allFailed ? 'failed' : 'sent',
+            provider_id: firstSent?.provider_id ?? null,
+            sent_at: firstSent ? new Date().toISOString() : null,
+            error: allFailed ? errorSummary : null,
+            payload: {
+              title,
+              body: pushBody,
+              locale: recipient.locale,
+              deliveries,
+            },
           })
           .eq('id', row?.id);
-        results.push = { status: 'sent', provider_id: r.provider_id };
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        await admin
-          .from('notifications')
-          .update({ status: 'failed', error: msg })
-          .eq('id', row?.id);
-        results.push = { status: 'failed', error: msg };
+
+        results.push = allFailed
+          ? { status: 'failed', error: errorSummary }
+          : { status: 'sent', provider_id: firstSent!.provider_id };
       }
     }
 
