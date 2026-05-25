@@ -11,6 +11,16 @@ type BookAppointmentArgs = {
   guestNotes?: string | null;
 };
 
+type BookAppointmentAsStaffArgs = {
+  tenantId: string;
+  serviceId: string;
+  startsAt: Date | string;
+  guestName: string;
+  guestEmail: string;
+  guestPhone?: string | null;
+  guestNotes?: string | null;
+};
+
 export class SlotTakenError extends Error {
   constructor() {
     super('slot_taken');
@@ -22,6 +32,13 @@ export class SlotUnavailableError extends Error {
   constructor() {
     super('slot_unavailable');
     this.name = 'SlotUnavailableError';
+  }
+}
+
+export class ForbiddenError extends Error {
+  constructor() {
+    super('forbidden');
+    this.name = 'ForbiddenError';
   }
 }
 
@@ -60,6 +77,80 @@ export async function bookAppointment(args: BookAppointmentArgs): Promise<Bookin
     throw new Error('book_appointment returned no rows');
   }
   return rows[0];
+}
+
+/**
+ * Books an appointment via the `book_appointment_as_staff` SECURITY DEFINER
+ * RPC. Used by the in-app admin "new appointment" flow to record walk-ins,
+ * phone bookings, and over-cap squeezes that the public availability gate
+ * would refuse.
+ *
+ * Errors:
+ *   - ForbiddenError       — caller isn't a staff/admin/owner of the tenant
+ *   - SlotTakenError       — EXCLUDE constraint violation (overlap with an
+ *                            existing non-cancelled appointment)
+ */
+export async function bookAppointmentAsStaff(
+  args: BookAppointmentAsStaffArgs,
+): Promise<BookingResult> {
+  const startsAt =
+    typeof args.startsAt === 'string' ? args.startsAt : args.startsAt.toISOString();
+
+  const { data, error } = await supabase.rpc('book_appointment_as_staff', {
+    p_tenant_id: args.tenantId,
+    p_service_id: args.serviceId,
+    p_starts_at: startsAt,
+    p_guest_name: args.guestName,
+    p_guest_email: args.guestEmail,
+    p_guest_phone: args.guestPhone ?? null,
+    p_guest_notes: args.guestNotes ?? null,
+  });
+
+  if (error) {
+    const msg = error.message ?? '';
+    if (msg.includes('slot_taken')) throw new SlotTakenError();
+    if (msg.includes('forbidden') || (error as { code?: string }).code === '42501') {
+      throw new ForbiddenError();
+    }
+    throw error;
+  }
+
+  const rows = (data ?? []) as BookingResult[];
+  if (rows.length === 0) {
+    throw new Error('book_appointment_as_staff returned no rows');
+  }
+  return rows[0];
+}
+
+export type GuestContactSuggestion = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+};
+
+/**
+ * Suggests existing tenant guest contacts that match an email substring.
+ * Used by the staff new-appointment screen to avoid duplicate guest_contacts
+ * rows for repeat customers. RLS already restricts in-tenant reads to staff,
+ * so a plain `from('guest_contacts').select()` is sufficient.
+ */
+export async function searchGuestContacts(
+  tenantId: string,
+  emailLike: string,
+): Promise<GuestContactSuggestion[]> {
+  const needle = emailLike.trim();
+  if (!needle || !tenantId) return [];
+
+  const { data, error } = await supabase
+    .from('guest_contacts')
+    .select('id, name, email, phone')
+    .eq('tenant_id', tenantId)
+    .ilike('email', `%${needle}%`)
+    .order('updated_at', { ascending: false })
+    .limit(5);
+  if (error) throw error;
+  return (data ?? []) as GuestContactSuggestion[];
 }
 
 export class InvalidManageTokenError extends Error {

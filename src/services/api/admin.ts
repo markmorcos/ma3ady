@@ -126,6 +126,24 @@ export async function getTenantStats(
   };
 }
 
+/**
+ * Looks up a profile by user id. Used to render "Booked by <staff name>" on
+ * appointments that were staff-created (created_by_user_id non-null). RLS
+ * policy `profiles_select_self_or_shared_tenant` already restricts this to
+ * shared-tenant viewers.
+ */
+export async function getProfileById(
+  userId: string,
+): Promise<{ id: string; full_name: string | null } | null> {
+  const { data, error } = await supabase
+    .from('profiles')
+    .select('id, full_name')
+    .eq('id', userId)
+    .maybeSingle();
+  if (error) throw error;
+  return data ?? null;
+}
+
 export async function getAppointmentEvents(appointmentId: string) {
   const { data, error } = await supabase
     .from('appointment_events')
