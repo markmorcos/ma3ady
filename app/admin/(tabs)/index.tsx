@@ -11,6 +11,7 @@ import {
   View,
 } from 'react-native';
 import { EmptyState } from '@/components/EmptyState';
+import { FAB } from '@/components/FAB';
 import { Icon } from '@/components/Icon';
 import { Text } from '@/components/Text';
 import { useTheme } from '@/design/ThemeProvider';
@@ -21,7 +22,7 @@ import {
   getTenantStats,
   getTodayAppointments,
 } from '@/services/api/admin';
-import { useTenantStore } from '@/state/tenantStore';
+import { isStaffRole, useCurrentRole, useTenantStore } from '@/state/tenantStore';
 
 export default function AdminTodayScreen() {
   const { t } = useTranslation();
@@ -30,6 +31,8 @@ export default function AdminTodayScreen() {
   const tenant = useTenantStore((s) =>
     s.tenants.find((tt) => tt.id === s.currentTenantId),
   );
+  const role = useCurrentRole();
+  const canBook = isStaffRole(role);
   const multiTenant = tenants.length > 1;
 
   const tenantId = tenant?.id;
@@ -73,17 +76,18 @@ export default function AdminTodayScreen() {
   }
 
   return (
-    <ScrollView
-      contentContainerStyle={styles.content}
-      style={{ backgroundColor: theme.colors.surface }}
-      refreshControl={
-        <RefreshControl
-          refreshing={today.isFetching || stats.isFetching}
-          onRefresh={onRefresh}
-          tintColor={theme.colors.primary}
-        />
-      }
-    >
+    <View style={[styles.flex, { backgroundColor: theme.colors.surface }]}>
+      <ScrollView
+        contentContainerStyle={styles.content}
+        style={{ backgroundColor: theme.colors.surface }}
+        refreshControl={
+          <RefreshControl
+            refreshing={today.isFetching || stats.isFetching}
+            onRefresh={onRefresh}
+            tintColor={theme.colors.primary}
+          />
+        }
+      >
       <View style={styles.headerRow}>
         <View style={styles.flex}>
           {multiTenant ? (
@@ -168,7 +172,16 @@ export default function AdminTodayScreen() {
           tenantTimezone={tenantTz}
         />
       )}
-    </ScrollView>
+      </ScrollView>
+      {canBook ? (
+        <FAB
+          label={t('admin.newAppointment.fab')}
+          icon={<Icon name="plus" size={20} color="onPrimaryContainer" />}
+          onPress={() => router.push('/admin/appointment/new')}
+          style={styles.fab}
+        />
+      ) : null}
+    </View>
   );
 }
 
@@ -189,4 +202,5 @@ const styles = StyleSheet.create({
   statsRow: { flexDirection: 'row', gap: 10, marginTop: 8 },
   list: { gap: 8, marginTop: 8 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
+  fab: { position: 'absolute', end: 16, bottom: 16 },
 });

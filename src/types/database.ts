@@ -74,6 +74,7 @@ export type Database = {
           cancelled_at: string | null
           cancelled_by_user_id: string | null
           created_at: string
+          created_by_user_id: string | null
           ends_at: string
           guest_contact_id: string | null
           id: string
@@ -90,6 +91,7 @@ export type Database = {
           cancelled_at?: string | null
           cancelled_by_user_id?: string | null
           created_at?: string
+          created_by_user_id?: string | null
           ends_at: string
           guest_contact_id?: string | null
           id?: string
@@ -106,6 +108,7 @@ export type Database = {
           cancelled_at?: string | null
           cancelled_by_user_id?: string | null
           created_at?: string
+          created_by_user_id?: string | null
           ends_at?: string
           guest_contact_id?: string | null
           id?: string
@@ -548,6 +551,21 @@ export type Database = {
           p_service_id: string
           p_starts_at: string
           p_tenant_slug: string
+        }
+        Returns: {
+          appointment_id: string
+          manage_token: string
+        }[]
+      }
+      book_appointment_as_staff: {
+        Args: {
+          p_guest_email: string
+          p_guest_name: string
+          p_guest_notes?: string
+          p_guest_phone?: string
+          p_service_id: string
+          p_starts_at: string
+          p_tenant_id: string
         }
         Returns: {
           appointment_id: string

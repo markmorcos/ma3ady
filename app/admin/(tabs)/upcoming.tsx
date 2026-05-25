@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
@@ -10,6 +11,8 @@ import {
 } from 'react-native';
 import { Chip } from '@/components/Chip';
 import { EmptyState } from '@/components/EmptyState';
+import { FAB } from '@/components/FAB';
+import { Icon } from '@/components/Icon';
 import { Text } from '@/components/Text';
 import { useTheme } from '@/design/ThemeProvider';
 import { AppointmentRow } from '@/features/admin/AppointmentRow';
@@ -18,7 +21,7 @@ import {
   getUpcomingAppointments,
   type AdminAppointment,
 } from '@/services/api/admin';
-import { useTenantStore } from '@/state/tenantStore';
+import { isStaffRole, useCurrentRole, useTenantStore } from '@/state/tenantStore';
 
 type Bucket = 'upcoming' | 'past';
 
@@ -37,6 +40,8 @@ export default function UpcomingScreen() {
   const tenant = useTenantStore((s) =>
     s.tenants.find((tt) => tt.id === s.currentTenantId),
   );
+  const role = useCurrentRole();
+  const canBook = isStaffRole(role);
   const [bucket, setBucket] = useState<Bucket>('upcoming');
 
   const tz = tenant?.timezone ?? 'UTC';
@@ -159,6 +164,14 @@ export default function UpcomingScreen() {
           stickySectionHeadersEnabled={false}
         />
       )}
+      {canBook ? (
+        <FAB
+          label={t('admin.newAppointment.fab')}
+          icon={<Icon name="plus" size={20} color="onPrimaryContainer" />}
+          onPress={() => router.push('/admin/appointment/new')}
+          style={styles.fab}
+        />
+      ) : null}
     </View>
   );
 }
@@ -179,4 +192,5 @@ const styles = StyleSheet.create({
   divider: { height: StyleSheet.hairlineWidth, flex: 1 },
   itemWrap: { marginBottom: 8 },
   center: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32 },
+  fab: { position: 'absolute', end: 16, bottom: 16 },
 });

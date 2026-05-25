@@ -15,6 +15,7 @@ import { useThemedHeaderOptions } from '@/hooks/useThemedHeader';
 import {
   getAppointmentDetail,
   getAppointmentEvents,
+  getProfileById,
   updateAppointmentStatus,
 } from '@/services/api/admin';
 import { useTenantStore } from '@/state/tenantStore';
@@ -56,6 +57,12 @@ export default function AppointmentDetailScreen() {
     queryKey: ['appointment-events', id],
     queryFn: () => getAppointmentEvents(id ?? ''),
     enabled: !!id && auditOpen,
+  });
+  const creatorId = appt.data?.created_by_user_id ?? null;
+  const creator = useQuery({
+    queryKey: ['profile', creatorId],
+    queryFn: () => getProfileById(creatorId ?? ''),
+    enabled: !!creatorId,
   });
 
   const updateStatus = useMutation({
@@ -138,6 +145,13 @@ export default function AppointmentDetailScreen() {
               </Text>
               <Text variant="body">{a.notes}</Text>
             </View>
+          ) : null}
+          {a.created_by_user_id ? (
+            <Text variant="caption" color="muted" style={styles.row}>
+              {t('admin.bookedByStaff', {
+                name: creator.data?.full_name ?? t('audit.actorUnknown'),
+              })}
+            </Text>
           ) : null}
         </Card>
 
