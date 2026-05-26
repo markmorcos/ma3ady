@@ -97,6 +97,24 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 }));
 
-supabase.auth.onAuthStateChange((_event, session) => {
+supabase.auth.onAuthStateChange((event, session) => {
   useAuthStore.getState().setSession(session);
+
+  // Re-register the device's Expo push token whenever a session
+  // materialises post-boot. The boot sequence only registers when a
+  // session is already restored at startup, so a cold-boot-signed-out →
+  // sign-in flow would otherwise never write a push_tokens row. The
+  // upsert is idempotent on (user_id, token), so firing on every
+  // signed-in transition (INITIAL_SESSION when present, SIGNED_IN,
+  // TOKEN_REFRESHED) is safe and just refreshes last_seen_at.
+  if (
+    session &&
+    (event === 'SIGNED_IN' ||
+      event === 'INITIAL_SESSION' ||
+      event === 'TOKEN_REFRESHED')
+  ) {
+    void import('@/services/notifications/registerForPush').then((m) =>
+      m.registerForPush(),
+    );
+  }
 });
