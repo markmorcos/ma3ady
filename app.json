@@ -60,6 +60,12 @@
           "backgroundColor": "#0F766E"
         }
       ],
+      [
+        "expo-notifications",
+        {
+          "color": "#0F766E"
+        }
+      ],
       "@react-native-community/datetimepicker"
     ],
     "experiments": {
