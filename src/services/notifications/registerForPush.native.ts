@@ -2,6 +2,8 @@
 // `push_tokens` so the Edge-Function dispatcher can fan a single appointment
 // notification out to every active device for a given user.
 
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import Constants from 'expo-constants';
 import * as Device from 'expo-device';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
@@ -15,22 +17,81 @@ function platform(): PushPlatform {
   return 'web';
 }
 
+// `getExpoPushTokenAsync` reads the EAS projectId from
+// `expo.extra.eas.projectId` at build time, but the lookup quietly returns
+// null in some build configurations (notably preview profiles with stale
+// app.json caches). Passing it explicitly removes the variable.
+function resolveProjectId(): string | undefined {
+  const fromManifest =
+    Constants.expoConfig?.extra?.eas?.projectId ??
+    (Constants.easConfig as { projectId?: string } | undefined)?.projectId;
+  return typeof fromManifest === 'string' ? fromManifest : undefined;
+}
+
+// `PushRegistrationStatus` is persisted under this key in AsyncStorage so a
+// dev/settings surface can read the last attempt's outcome — the only way to
+// diagnose a release build that has no console attached.
+export const PUSH_STATUS_STORAGE_KEY = 'push.lastRegistration';
+
+export type PushRegistrationStatus = {
+  at: string;
+  ok: boolean;
+  token?: string;
+  stage?:
+    | 'not_device'
+    | 'no_session'
+    | 'no_permission'
+    | 'token_fetch_failed'
+    | 'upsert_failed'
+    | 'success';
+  error?: string;
+  projectId?: string;
+};
+
+async function recordStatus(status: PushRegistrationStatus): Promise<void> {
+  try {
+    await AsyncStorage.setItem(PUSH_STATUS_STORAGE_KEY, JSON.stringify(status));
+  } catch {
+    // AsyncStorage failures are not actionable from here.
+  }
+  // Unconditional console output — release builds don't run __DEV__ blocks
+  // but Android logcat / Xcode Console still capture console.* output, which
+  // is the most reliable way to see what's happening on a real device.
+  console.log('[registerForPush]', status.stage, status);
+}
+
 /**
  * Asks the OS for notification permission, fetches the Expo push token, and
  * upserts it against the signed-in user. Safe to call multiple times — the
  * `(user_id, token)` unique constraint absorbs duplicates.
  *
  * Returns the token on success, or null if the device can't deliver pushes
- * (simulator, missing permission, signed-out, etc.). Never throws — failures
- * are observable by the caller via the null return + a console.warn in dev.
+ * (simulator, missing permission, signed-out, etc.). Never throws.
  */
 export async function registerForPush(): Promise<string | null> {
+  const projectId = resolveProjectId();
   try {
-    if (!Device.isDevice) return null;
+    if (!Device.isDevice) {
+      await recordStatus({
+        at: new Date().toISOString(),
+        ok: false,
+        stage: 'not_device',
+        projectId,
+      });
+      return null;
+    }
 
     const { data: userData } = await supabase.auth.getUser();
     const userId = userData.user?.id;
-    if (!userId) return null;
+    if (!userId) {
+      await recordStatus({
+        at: new Date().toISOString(),
+        ok: false,
+        stage: 'no_session',
+        projectId,
+      });
+      return null;
+    }
 
     const existing = await Notifications.getPermissionsAsync();
     let granted = existing.granted;
@@ -38,11 +99,43 @@ export async function registerForPush(): Promise<string | null> {
       const next = await Notifications.requestPermissionsAsync();
       granted = next.granted;
     }
-    if (!granted) return null;
+    if (!granted) {
+      await recordStatus({
+        at: new Date().toISOString(),
+        ok: false,
+        stage: 'no_permission',
+        projectId,
+      });
+      return null;
+    }
 
-    const tokenResult = await Notifications.getExpoPushTokenAsync();
+    let tokenResult: Awaited<ReturnType<typeof Notifications.getExpoPushTokenAsync>>;
+    try {
+      tokenResult = await Notifications.getExpoPushTokenAsync(
+        projectId ? { projectId } : undefined,
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      await recordStatus({
+        at: new Date().toISOString(),
+        ok: false,
+        stage: 'token_fetch_failed',
+        error: msg,
+        projectId,
+      });
+      return null;
+    }
     const token = tokenResult.data;
-    if (!token) return null;
+    if (!token) {
+      await recordStatus({
+        at: new Date().toISOString(),
+        ok: false,
+        stage: 'token_fetch_failed',
+        error: 'empty_token',
+        projectId,
+      });
+      return null;
+    }
 
     const { error } = await supabase
       .from('push_tokens')
@@ -57,12 +150,33 @@ export async function registerForPush(): Promise<string | null> {
         { onConflict: 'user_id,token' },
       );
     if (error) {
-      if (__DEV__) console.warn('[registerForPush] upsert failed', error.message);
+      await recordStatus({
+        at: new Date().toISOString(),
+        ok: false,
+        stage: 'upsert_failed',
+        error: error.message,
+        token,
+        projectId,
+      });
       return null;
     }
+    await recordStatus({
+      at: new Date().toISOString(),
+      ok: true,
+      stage: 'success',
+      token,
+      projectId,
+    });
     return token;
   } catch (err) {
-    if (__DEV__) console.warn('[registerForPush] failed', err);
+    const msg = err instanceof Error ? err.message : String(err);
+    await recordStatus({
+      at: new Date().toISOString(),
+      ok: false,
+      stage: 'token_fetch_failed',
+      error: msg,
+      projectId,
+    });
     return null;
   }
 }
