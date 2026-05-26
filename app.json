@@ -18,6 +18,9 @@
     "android": {
       "package": "com.ma3ady",
       "versionCode": 2,
+      "permissions": [
+        "android.permission.POST_NOTIFICATIONS"
+      ],
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
         "backgroundColor": "#0F766E"
