@@ -9,6 +9,11 @@ export type DispatchVars = {
   duration_minutes: number;
   manage_link?: string;
   ics?: string;
+  // Set only when composing admin-side notifications. Carries the customer's
+  // display name (`profiles.full_name` or `guest_contacts.name`) so the
+  // admin push body reads "Lina booked Haircut for ..." rather than the
+  // customer-greeting style used for customer-facing channels.
+  customer_name?: string;
 };
 
 export type EmailMessage = {
