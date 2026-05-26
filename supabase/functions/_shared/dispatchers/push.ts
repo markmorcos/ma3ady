@@ -58,7 +58,14 @@ export class ExpoPushDispatcher implements PushDispatcher {
       });
       throw new Error(`expo_push_http_${res.status}`);
     }
-    const json = (await res.json()) as { data?: Array<{ status: string; id?: string; message?: string }> };
+    const json = (await res.json()) as {
+      data?: Array<{
+        status: string;
+        id?: string;
+        message?: string;
+        details?: { error?: string };
+      }>;
+    };
     const ticket = json.data?.[0];
     if (!ticket || ticket.status !== 'ok') {
       log({
@@ -66,7 +73,10 @@ export class ExpoPushDispatcher implements PushDispatcher {
         level: 'error',
         ticket: ticket ?? null,
       });
-      throw new Error(`expo_push_ticket_${ticket?.status ?? 'missing'}`);
+      // Surface the Expo error code (e.g. `DeviceNotRegistered`) so callers
+      // can react — primarily by marking a stale `push_tokens` row inactive.
+      const code = ticket?.details?.error ?? ticket?.status ?? 'missing';
+      throw new Error(`expo_push_ticket_${code}`);
     }
     return { provider_id: ticket.id ?? `expo-${crypto.randomUUID()}` };
   }

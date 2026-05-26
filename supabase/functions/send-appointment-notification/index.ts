@@ -27,6 +27,11 @@ declare const Deno: {
 type Input = {
   appointment_id: string;
   event: string;
+  // Forwarded by `notify_appointment_event` from `appointment_events.by_user_id`
+  // so we can suppress admin-side push when the actor is staff of the same
+  // tenant. Absent for cron-driven reminder events and tolerated for legacy
+  // triggers that pre-date migration 026.
+  actor_user_id?: string | null;
 };
 
 const NOTIFY_EVENTS = new Set([
@@ -36,7 +41,21 @@ const NOTIFY_EVENTS = new Set([
   'rescheduled',
   'reminder_24h',
   'reminder_1h',
+  'admin_booked',
+  'admin_rescheduled',
+  'admin_cancelled',
 ]);
+
+// Customer events that trigger a sibling admin push. `confirmed` is staff-
+// originated (the customer doesn't confirm their own appointment) and the
+// reminder events are system-originated, so neither belongs here.
+const ADMIN_SIBLING_EVENT: Record<string, string> = {
+  booked: 'admin_booked',
+  rescheduled: 'admin_rescheduled',
+  cancelled: 'admin_cancelled',
+};
+
+const STAFF_ROLES = new Set(['owner', 'admin', 'staff']);
 
 function jsonResponse(body: unknown, status = 200): Response {
   return new Response(JSON.stringify(body), {
@@ -159,26 +178,39 @@ Deno.serve(
       }
     }
 
-    if (!recipient || !tenant || !service) {
+    // Tenant + service are required for any composition (customer or admin).
+    // Recipient is required only for the customer-facing channels — admin push
+    // can still fire when the appointment has no resolvable customer (e.g. a
+    // legacy row with missing references) so admins aren't blind to it.
+    if (!tenant || !service) {
       log({
-        event: 'notification_skipped_missing_recipient',
+        event: 'notification_skipped_missing_context',
         request_id: requestId,
         appointment_id: appt.id,
+        has_tenant: Boolean(tenant),
+        has_service: Boolean(service),
       });
-      return jsonResponse({ ok: true, skipped: 'no_recipient' });
+      return jsonResponse({ ok: true, skipped: 'no_context' });
     }
 
     const tz = tenant.timezone ?? 'UTC';
-    const display = formatDateTime(appt.starts_at, tz, recipient.locale);
+    const customerLocale: Locale = recipient?.locale ?? ((tenant.default_locale as Locale) ?? 'en');
+    const display = formatDateTime(appt.starts_at, tz, customerLocale);
 
     const vars: DispatchVars = {
-      recipient_name: recipient.name,
+      recipient_name: recipient?.name ?? '',
       tenant_name: tenant.name,
       service_name: service.name,
       starts_at_iso: appt.starts_at,
       starts_at_display: display,
       duration_minutes: service.duration_minutes,
     };
+
+    // For admin templates downstream: the customer is the *subject* of the
+    // message, not the recipient. Fall back to a non-empty string so an
+    // appointment with a corrupted customer reference still produces a
+    // usable admin push body.
+    const customerName = recipient?.name ?? 'A customer';
 
     // Idempotency check: skip channels with an existing queued/sent row.
     const { data: existing } = await admin
@@ -194,8 +226,13 @@ Deno.serve(
 
     const results: Record<string, { status: string; provider_id?: string; error?: string }> = {};
 
-    // Email — always attempted if we have an address.
-    if (recipient.email && !sentChannels.has('email')) {
+    // Admin events fire on the push channel only — no email, no whatsapp, no
+    // customer-side push. Everything below the customer dispatch is gated on
+    // this flag.
+    const isAdminEvent = body.event.startsWith('admin_');
+
+    // Email — always attempted if we have an address (customer channel only).
+    if (!isAdminEvent && recipient?.email && !sentChannels.has('email')) {
       const { subject, text, html } = emailContent(body.event, recipient.locale, vars);
       const ics = buildIcs({
         uid: appt.id,
@@ -251,8 +288,8 @@ Deno.serve(
       }
     }
 
-    // WhatsApp — only if we have a phone number.
-    if (recipient.phone && !sentChannels.has('whatsapp')) {
+    // WhatsApp — only if we have a phone number (customer channel only).
+    if (!isAdminEvent && recipient?.phone && !sentChannels.has('whatsapp')) {
       const params = whatsappParams(body.event, recipient.locale, vars);
       // Meta-side templates are submitted under separate names per language
       // ('event_notification' for en, 'event_notification_ar' for ar) rather
@@ -299,43 +336,335 @@ Deno.serve(
       }
     }
 
-    // Push — mock writes a row, real impl deferred.
-    if (!sentChannels.has('push')) {
-      const { title, body: pushBody } = pushContent(body.event, recipient.locale, vars);
-      const { data: row } = await admin
-        .from('notifications')
-        .insert({
-          appointment_id: appt.id,
-          channel: 'push',
-          event: body.event,
-          status: 'queued',
-          payload: { title, body: pushBody, locale: recipient.locale },
-        })
-        .select('id')
-        .single();
-      try {
+    // Push (customer-side) — fan out to every active native device for the
+    // recipient. Guest bookings (no `user_id`) and signed-in users with no
+    // registered devices skip cleanly without writing a `failed` row —
+    // absence of a device is not a delivery failure. Web tokens are excluded
+    // until web push ships. Admin events use the dedicated block below.
+    if (!isAdminEvent && !sentChannels.has('push') && appt.user_id && recipient) {
+      const { data: tokens } = await admin
+        .from('push_tokens')
+        .select('id, token')
+        .eq('user_id', appt.user_id)
+        .eq('active', true)
+        .in('platform', ['ios', 'android']);
+
+      if (tokens && tokens.length > 0) {
+        const { title, body: pushBody } = pushContent(body.event, recipient.locale, vars);
+        // `notificationHandler.native.ts` keys deep-link routing off
+        // `appointmentId`; keep the contract here.
+        const pushData = { appointmentId: appt.id, event: body.event };
+
+        const { data: row } = await admin
+          .from('notifications')
+          .insert({
+            appointment_id: appt.id,
+            channel: 'push',
+            event: body.event,
+            status: 'queued',
+            payload: {
+              title,
+              body: pushBody,
+              locale: recipient.locale,
+              deliveries: [],
+            },
+          })
+          .select('id')
+          .single();
+
         const dispatcher = getPushDispatcher();
-        const r = await dispatcher.send({
-          to: appt.user_id ?? '',
-          title,
-          body: pushBody,
-        });
+        type Delivery = {
+          token_id: string;
+          status: 'sent' | 'failed';
+          provider_id?: string;
+          error?: string;
+        };
+        const deliveries: Delivery[] = await Promise.all(
+          tokens.map(async (t): Promise<Delivery> => {
+            try {
+              const r = await dispatcher.send({
+                to: t.token,
+                title,
+                body: pushBody,
+                data: pushData,
+              });
+              return { token_id: t.id, status: 'sent', provider_id: r.provider_id };
+            } catch (err) {
+              const msg = err instanceof Error ? err.message : String(err);
+              // Expo reports a permanently-invalid token via
+              // `DeviceNotRegistered`; once that happens the token will never
+              // succeed again, so mark it inactive to stop the retry loop.
+              // `expo_push_invalid_token` is our own pre-flight check for a
+              // value that isn't shaped like an Expo token at all.
+              if (msg.includes('DeviceNotRegistered') || msg === 'expo_push_invalid_token') {
+                await admin.from('push_tokens').update({ active: false }).eq('id', t.id);
+              }
+              return { token_id: t.id, status: 'failed', error: msg };
+            }
+          }),
+        );
+
+        const firstSent = deliveries.find((d) => d.status === 'sent');
+        const allFailed = !firstSent;
+        const errorSummary = deliveries
+          .map((d) => d.error)
+          .filter((e): e is string => Boolean(e))
+          .join('; ')
+          .slice(0, 500);
+
         await admin
           .from('notifications')
           .update({
-            status: 'sent',
-            provider_id: r.provider_id,
-            sent_at: new Date().toISOString(),
+            status: allFailed ? 'failed' : 'sent',
+            provider_id: firstSent?.provider_id ?? null,
+            sent_at: firstSent ? new Date().toISOString() : null,
+            error: allFailed ? errorSummary : null,
+            payload: {
+              title,
+              body: pushBody,
+              locale: recipient.locale,
+              deliveries,
+            },
           })
           .eq('id', row?.id);
-        results.push = { status: 'sent', provider_id: r.provider_id };
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        await admin
+
+        results.push = allFailed
+          ? { status: 'failed', error: errorSummary }
+          : { status: 'sent', provider_id: firstSent!.provider_id };
+      }
+    }
+
+    // Admin push fan-out. Triggered as a sibling to customer-originated
+    // booked / rescheduled / cancelled events: every owner / admin / staff
+    // of the appointment's tenant who has an active native push token gets
+    // a notification on their own surface, in their own locale.
+    //
+    // Suppressed when the action's actor is themselves a member of the
+    // tenant (the actor already knows — they did the thing). The actor's
+    // own token rows are also filtered out as defense-in-depth so an admin
+    // who claims their own guest booking doesn't push to themselves.
+    const adminEvent =
+      ADMIN_SIBLING_EVENT[body.event] ??
+      (body.event.startsWith('admin_') ? body.event : null);
+
+    if (adminEvent) {
+      const tenantDefaultLocale: Locale =
+        ((tenant.default_locale as Locale) ?? 'en');
+
+      let actorIsStaff = false;
+      if (body.actor_user_id) {
+        const { data: actorMembership } = await admin
+          .from('memberships')
+          .select('role')
+          .eq('tenant_id', appt.tenant_id)
+          .eq('user_id', body.actor_user_id)
+          .maybeSingle();
+        actorIsStaff =
+          !!actorMembership?.role && STAFF_ROLES.has(actorMembership.role);
+      }
+
+      if (actorIsStaff) {
+        log({
+          event: 'notification_admin_skipped',
+          request_id: requestId,
+          appointment_id: appt.id,
+          admin_event: adminEvent,
+          reason: 'actor_is_staff',
+        });
+      } else {
+        // `admin_rescheduled` deliberately bypasses the dedupe rule — each
+        // reschedule is independently actionable for staff and they want one
+        // push per move. The other admin events respect the existing
+        // (appointment_id, channel, event) idempotency.
+        const allowDuplicate = adminEvent === 'admin_rescheduled';
+        const { data: existingAdmin } = await admin
           .from('notifications')
-          .update({ status: 'failed', error: msg })
-          .eq('id', row?.id);
-        results.push = { status: 'failed', error: msg };
+          .select('id, status')
+          .eq('appointment_id', appt.id)
+          .eq('channel', 'push')
+          .eq('event', adminEvent);
+        const alreadySent =
+          !allowDuplicate &&
+          (existingAdmin ?? []).some(
+            (r) => r.status === 'queued' || r.status === 'sent',
+          );
+
+        if (!alreadySent) {
+          const { data: members } = await admin
+            .from('memberships')
+            .select('user_id')
+            .eq('tenant_id', appt.tenant_id)
+            .in('role', ['owner', 'admin', 'staff']);
+
+          const memberIds = (members ?? [])
+            .map((m) => m.user_id)
+            .filter((id) => id && id !== body.actor_user_id);
+
+          if (memberIds.length > 0) {
+            const [tokensResult, profilesResult] = await Promise.all([
+              admin
+                .from('push_tokens')
+                .select('id, user_id, token')
+                .in('user_id', memberIds)
+                .eq('active', true)
+                .in('platform', ['ios', 'android']),
+              admin
+                .from('profiles')
+                .select('id, locale')
+                .in('id', memberIds),
+            ]);
+
+            const adminTokens = tokensResult.data ?? [];
+
+            if (adminTokens.length > 0) {
+              const localeByUser = new Map<string, Locale>();
+              for (const p of profilesResult.data ?? []) {
+                if (p.locale === 'ar' || p.locale === 'en') {
+                  localeByUser.set(p.id, p.locale);
+                }
+              }
+
+              const adminVars: DispatchVars = {
+                ...vars,
+                customer_name: customerName,
+              };
+
+              const { data: adminRow } = await admin
+                .from('notifications')
+                .insert({
+                  appointment_id: appt.id,
+                  channel: 'push',
+                  event: adminEvent,
+                  status: 'queued',
+                  payload: {
+                    locale_default: tenantDefaultLocale,
+                    deliveries: [],
+                  },
+                })
+                .select('id')
+                .single();
+
+              const dispatcher = getPushDispatcher();
+              type AdminDelivery = {
+                token_id: string;
+                user_id: string;
+                locale: Locale;
+                status: 'sent' | 'failed';
+                provider_id?: string;
+                error?: string;
+              };
+
+              const adminDeliveries: AdminDelivery[] = await Promise.all(
+                adminTokens.map(async (t): Promise<AdminDelivery> => {
+                  const recipientLocale: Locale =
+                    localeByUser.get(t.user_id) ?? tenantDefaultLocale;
+                  const localizedDisplay = formatDateTime(
+                    appt.starts_at,
+                    tz,
+                    recipientLocale,
+                  );
+                  const { title, body: pushBody } = pushContent(
+                    adminEvent,
+                    recipientLocale,
+                    { ...adminVars, starts_at_display: localizedDisplay },
+                  );
+                  try {
+                    const r = await dispatcher.send({
+                      to: t.token,
+                      title,
+                      body: pushBody,
+                      data: {
+                        appointmentId: appt.id,
+                        event: adminEvent,
+                        tenantId: appt.tenant_id,
+                        route: `/(admin)/appointment/${appt.id}`,
+                      },
+                    });
+                    return {
+                      token_id: t.id,
+                      user_id: t.user_id,
+                      locale: recipientLocale,
+                      status: 'sent',
+                      provider_id: r.provider_id,
+                    };
+                  } catch (err) {
+                    const msg = err instanceof Error ? err.message : String(err);
+                    if (
+                      msg.includes('DeviceNotRegistered') ||
+                      msg === 'expo_push_invalid_token'
+                    ) {
+                      await admin
+                        .from('push_tokens')
+                        .update({ active: false })
+                        .eq('id', t.id);
+                    }
+                    log({
+                      event: 'expo_push_ticket_error',
+                      level: 'error',
+                      recipient_kind: 'admin',
+                      appointment_id: appt.id,
+                      admin_event: adminEvent,
+                      token_id: t.id,
+                      error: msg,
+                    });
+                    return {
+                      token_id: t.id,
+                      user_id: t.user_id,
+                      locale: recipientLocale,
+                      status: 'failed',
+                      error: msg,
+                    };
+                  }
+                }),
+              );
+
+              const adminFirstSent = adminDeliveries.find(
+                (d) => d.status === 'sent',
+              );
+              const adminAllFailed = !adminFirstSent;
+              const adminErrorSummary = adminDeliveries
+                .map((d) => d.error)
+                .filter((e): e is string => Boolean(e))
+                .join('; ')
+                .slice(0, 500);
+
+              await admin
+                .from('notifications')
+                .update({
+                  status: adminAllFailed ? 'failed' : 'sent',
+                  provider_id: adminFirstSent?.provider_id ?? null,
+                  sent_at: adminFirstSent ? new Date().toISOString() : null,
+                  error: adminAllFailed ? adminErrorSummary : null,
+                  payload: {
+                    locale_default: tenantDefaultLocale,
+                    customer_name: customerName,
+                    deliveries: adminDeliveries,
+                  },
+                })
+                .eq('id', adminRow?.id);
+
+              results[adminEvent] = adminAllFailed
+                ? { status: 'failed', error: adminErrorSummary }
+                : { status: 'sent', provider_id: adminFirstSent!.provider_id };
+            } else {
+              log({
+                event: 'notification_admin_skipped',
+                request_id: requestId,
+                appointment_id: appt.id,
+                admin_event: adminEvent,
+                reason: 'no_admin_devices',
+              });
+            }
+          } else {
+            log({
+              event: 'notification_admin_skipped',
+              request_id: requestId,
+              appointment_id: appt.id,
+              admin_event: adminEvent,
+              reason: 'no_admin_members',
+            });
+          }
+        }
       }
     }
 

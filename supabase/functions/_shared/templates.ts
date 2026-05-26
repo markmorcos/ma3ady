@@ -10,6 +10,9 @@ const SUBJECTS: Strings = {
     rescheduled: 'Your appointment was rescheduled',
     reminder_24h: 'Reminder: appointment in 24 hours',
     reminder_1h: 'Reminder: appointment in 1 hour',
+    admin_booked: 'New booking',
+    admin_rescheduled: 'Booking rescheduled',
+    admin_cancelled: 'Booking cancelled',
   },
   ar: {
     booked: 'تم تأكيد حجزك',
@@ -18,10 +21,29 @@ const SUBJECTS: Strings = {
     rescheduled: 'تم تغيير موعدك',
     reminder_24h: 'تذكير: موعدك خلال ٢٤ ساعة',
     reminder_1h: 'تذكير: موعدك خلال ساعة',
+    admin_booked: 'حجز جديد',
+    admin_rescheduled: 'تم تغيير الحجز',
+    admin_cancelled: 'تم إلغاء الحجز',
   },
 };
 
+// Parity guard: every event MUST have an entry in both locales. Throws at
+// module load on mismatch so a missing translation surfaces in `deno check`
+// / the first request, never silently as a fallback string in production.
+(function assertLocaleParity(): void {
+  const enKeys = Object.keys(SUBJECTS.en).sort();
+  const arKeys = Object.keys(SUBJECTS.ar).sort();
+  if (enKeys.join(',') !== arKeys.join(',')) {
+    const missingInAr = enKeys.filter((k) => !arKeys.includes(k));
+    const missingInEn = arKeys.filter((k) => !enKeys.includes(k));
+    throw new Error(
+      `templates.ts locale parity broken: missing in ar=[${missingInAr.join(',')}] missing in en=[${missingInEn.join(',')}]`,
+    );
+  }
+})();
+
 function bodyEn(event: string, v: DispatchVars): string {
+  const customer = v.customer_name ?? 'A customer';
   switch (event) {
     case 'booked':
       return `Hi ${v.recipient_name},\n\nYour booking with ${v.tenant_name} is confirmed.\n\nService: ${v.service_name}\nWhen: ${v.starts_at_display}\nDuration: ${v.duration_minutes} minutes\n\n${v.manage_link ? `Manage your booking: ${v.manage_link}\n\n` : ''}Thank you for booking with us.`;
@@ -35,12 +57,19 @@ function bodyEn(event: string, v: DispatchVars): string {
       return `Hi ${v.recipient_name},\n\nThis is a reminder that you have an appointment with ${v.tenant_name} tomorrow at ${v.starts_at_display}.\n\nSee you then.`;
     case 'reminder_1h':
       return `Hi ${v.recipient_name},\n\nQuick reminder — your appointment with ${v.tenant_name} starts in about an hour (${v.starts_at_display}).`;
+    case 'admin_booked':
+      return `${customer} booked ${v.service_name} for ${v.starts_at_display}.`;
+    case 'admin_rescheduled':
+      return `${customer} moved their ${v.service_name} appointment to ${v.starts_at_display}.`;
+    case 'admin_cancelled':
+      return `${customer} cancelled their ${v.service_name} on ${v.starts_at_display}.`;
     default:
       return `Update for your booking with ${v.tenant_name}.`;
   }
 }
 
 function bodyAr(event: string, v: DispatchVars): string {
+  const customer = v.customer_name ?? 'أحد العملاء';
   switch (event) {
     case 'booked':
       return `أهلاً ${v.recipient_name}،\n\nتم تأكيد حجزك في ${v.tenant_name}.\n\nالخدمة: ${v.service_name}\nالموعد: ${v.starts_at_display}\nالمدة: ${v.duration_minutes} دقيقة\n\n${v.manage_link ? `إدارة الحجز: ${v.manage_link}\n\n` : ''}شكراً لاختيارك خدمتنا.`;
@@ -54,6 +83,12 @@ function bodyAr(event: string, v: DispatchVars): string {
       return `أهلاً ${v.recipient_name}،\n\nتذكير أن لديك موعداً غداً في ${v.tenant_name} الساعة ${v.starts_at_display}.`;
     case 'reminder_1h':
       return `أهلاً ${v.recipient_name}،\n\nتذكير سريع — موعدك في ${v.tenant_name} يبدأ خلال نحو ساعة (${v.starts_at_display}).`;
+    case 'admin_booked':
+      return `حجز ${v.service_name} من ${customer} في ${v.starts_at_display}.`;
+    case 'admin_rescheduled':
+      return `قام ${customer} بتغيير موعد ${v.service_name} إلى ${v.starts_at_display}.`;
+    case 'admin_cancelled':
+      return `قام ${customer} بإلغاء موعد ${v.service_name} في ${v.starts_at_display}.`;
     default:
       return `تحديث لحجزك في ${v.tenant_name}.`;
   }
