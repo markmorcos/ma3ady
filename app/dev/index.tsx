@@ -12,6 +12,9 @@ export default function DevIndex() {
       <Link href="/dev/design-system" style={styles.link}>
         · /dev/design-system — component showcase
       </Link>
+      <Link href="/dev/push" style={styles.link}>
+        · /dev/push — push registration status
+      </Link>
       <Text style={styles.line}>· database inspector — coming soon</Text>
     </View>
   );
