@@ -32,24 +32,26 @@ ENV EXPO_PUBLIC_SUPABASE_ANON_KEY=$EXPO_PUBLIC_SUPABASE_ANON_KEY
 
 RUN pnpm expo export --platform web --output-dir dist
 
-FROM nginx:alpine AS runner
-
 # Apple Universal Links require the real Team ID in `appIDs`. The committed
 # `apple-app-site-association` file holds a `REPLACE_TEAM_ID` placeholder so
 # the repo stays public-safe; the prod/preview deployment manifests inject
 # the secret via this build-arg and we substitute it once at image build.
+# (Done here, not in the runtime stage, which runs as an unprivileged user.)
 ARG IOS_TEAM_ID=REPLACE_TEAM_ID
-
-COPY web/nginx.conf /etc/nginx/conf.d/default.conf
-COPY --from=builder /app/dist /usr/share/nginx/html
-COPY web/public/.well-known /usr/share/nginx/html/.well-known
-
+COPY web/public/.well-known ./dist/.well-known
 RUN if [ "$IOS_TEAM_ID" != "REPLACE_TEAM_ID" ]; then \
-      sed -i "s/REPLACE_TEAM_ID/${IOS_TEAM_ID}/g" \
-        /usr/share/nginx/html/.well-known/apple-app-site-association ; \
+      sed -i "s/REPLACE_TEAM_ID/${IOS_TEAM_ID}/g" dist/.well-known/apple-app-site-association ; \
     else \
       echo "WARN: IOS_TEAM_ID build-arg not set — Apple Universal Links will not validate." ; \
     fi
+
+# nginx 1.30.6, unprivileged variant: runs as uid 101, listens on 8080 and keeps
+# its pid/temp files under /tmp, so the pod can run non-root on a read-only root
+# filesystem. Pinned by digest; Dependabot `docker` proposes updates.
+FROM nginxinc/nginx-unprivileged:1.30-alpine@sha256:f5116ed4606f3eb015dd4a8e28cb9b351476dc0ad4bc6e9f93b19cec130cdf03 AS runner
+
+COPY web/nginx.conf /etc/nginx/conf.d/default.conf
+COPY --from=builder /app/dist /usr/share/nginx/html
 
 EXPOSE 8080
 HEALTHCHECK --interval=30s --timeout=3s --retries=3 \
