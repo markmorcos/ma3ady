@@ -130,7 +130,7 @@ export default function UpcomingScreen() {
           refreshControl={
             <RefreshControl
               refreshing={active.isFetching}
-              onRefresh={active.refetch}
+              onRefresh={() => { void active.refetch(); }}
               tintColor={theme.colors.primary}
             />
           }

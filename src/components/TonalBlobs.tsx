@@ -75,6 +75,6 @@ export function TonalBlobs({ opacity = 0.9, style }: Props) {
 }
 
 const styles = StyleSheet.create({
-  layer: { ...StyleSheet.absoluteFillObject },
+  layer: { ...StyleSheet.absoluteFill },
   blob: { position: 'absolute' },
 });
