@@ -6,7 +6,7 @@ module.exports = {
       setupFiles: ['<rootDir>/jest.setup.ts'],
       testMatch: ['<rootDir>/app/**/*.test.{ts,tsx}', '<rootDir>/src/**/*.test.{ts,tsx}'],
       transformIgnorePatterns: [
-        'node_modules/(?!\\.pnpm/)(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@unimodules/.*|unimodules|sentry-expo|native-base|react-native-svg))',
+        'node_modules/(?!\\.pnpm/)(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@unimodules/.*|unimodules|sentry-expo|native-base|react-native-svg|standard-navigation))',
       ],
       moduleNameMapper: {
         '^@/(.*)$': '<rootDir>/src/$1',
@@ -17,7 +17,7 @@ module.exports = {
       testEnvironment: 'node',
       testMatch: ['<rootDir>/scripts/**/*.test.ts'],
       transform: {
-        '^.+\\.tsx?$': ['ts-jest', { tsconfig: { module: 'commonjs' } }],
+        '^.+\\.tsx?$': ['ts-jest', { tsconfig: { module: 'commonjs', types: ['jest', 'node'] } }],
       },
     },
     {
@@ -26,7 +26,7 @@ module.exports = {
       testMatch: ['<rootDir>/tests/perf/**/*.test.ts'],
       setupFiles: ['<rootDir>/jest.setup.ts'],
       transform: {
-        '^.+\\.tsx?$': ['ts-jest', { tsconfig: { module: 'commonjs', jsx: 'react-jsx' } }],
+        '^.+\\.tsx?$': ['ts-jest', { tsconfig: { module: 'commonjs', jsx: 'react-jsx', types: ['jest', 'node'] } }],
       },
       moduleNameMapper: {
         '^@/(.*)$': '<rootDir>/src/$1',
@@ -42,7 +42,7 @@ module.exports = {
       testEnvironment: 'node',
       testMatch: ['<rootDir>/tests/security/**/*.test.ts'],
       transform: {
-        '^.+\\.tsx?$': ['ts-jest', { tsconfig: { module: 'commonjs' } }],
+        '^.+\\.tsx?$': ['ts-jest', { tsconfig: { module: 'commonjs', types: ['jest', 'node'] } }],
       },
     },
     {
@@ -51,7 +51,7 @@ module.exports = {
       roots: ['<rootDir>/tests/web'],
       testMatch: ['<rootDir>/tests/web/**/*.test.{ts,tsx}'],
       transformIgnorePatterns: [
-        'node_modules/(?!\\.pnpm/)(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@unimodules/.*|unimodules|sentry-expo|native-base|react-native-svg))',
+        'node_modules/(?!\\.pnpm/)(?!((jest-)?react-native|@react-native(-community)?|expo(nent)?|@expo(nent)?/.*|@expo-google-fonts/.*|react-navigation|@react-navigation/.*|@unimodules/.*|unimodules|sentry-expo|native-base|react-native-svg|standard-navigation))',
       ],
       moduleNameMapper: {
         '^@/(.*)$': '<rootDir>/src/$1',
@@ -72,6 +72,10 @@ module.exports = {
               moduleResolution: 'node',
               baseUrl: './marketing',
               paths: { '@/*': ['./src/*'] },
+              types: ['jest', 'node'],
+              // Inline config (no file location for relative paths), so keep
+              // baseUrl/node resolution for TypeScript 6 test type-checking.
+              ignoreDeprecations: '6.0',
             },
           },
         ],

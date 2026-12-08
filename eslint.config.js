@@ -7,6 +7,19 @@ const noPhysicalDirection = require('./eslint-rules/no-physical-direction');
 module.exports = [
   ...expoConfig,
   {
+    // React Compiler rules that eslint-config-expo 58 (eslint-plugin-react-hooks 7)
+    // turns on. They flag existing, working code; kept visible as warnings until
+    // those components are refactored.
+    files: ['**/*.{js,jsx,ts,tsx}'],
+    rules: {
+      'react-hooks/refs': 'warn',
+      'react-hooks/set-state-in-effect': 'warn',
+      'react-hooks/purity': 'warn',
+      'react-hooks/use-memo': 'warn',
+      'react-hooks/preserve-manual-memoization': 'warn',
+    },
+  },
+  {
     ignores: [
       'node_modules/**',
       '.expo/**',

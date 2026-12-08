@@ -2,6 +2,7 @@ packages:
   - .
   - marketing
 allowBuilds:
+  '@parcel/watcher': false
   esbuild: true
   sharp: true
   supabase: true

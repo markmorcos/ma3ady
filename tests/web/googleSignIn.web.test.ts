@@ -1,3 +1,6 @@
+/**
+ * @jest-environment-options {"url": "https://app.ma3ady.com/"}
+ */
 // signInWithGoogle on web calls Supabase OAuth with the right redirectTo
 // and lets Supabase do the full browser-redirect chain.
 
@@ -22,10 +25,8 @@ const signInWithOAuth = supabase.auth.signInWithOAuth as unknown as jest.Mock;
 describe('signInWithGoogle (web)', () => {
   beforeEach(() => {
     signInWithOAuth.mockReset().mockResolvedValue({ data: { url: null }, error: null });
-    Object.defineProperty(window, 'location', {
-      value: { ...window.location, origin: 'https://app.ma3ady.com' },
-      configurable: true,
-    });
+    // jsdom (Jest 30) makes window.location non-configurable; the origin comes
+    // from the @jest-environment-options url above instead.
   });
 
   it('calls signInWithOAuth with provider=google and redirectTo=<origin>/auth/callback', async () => {

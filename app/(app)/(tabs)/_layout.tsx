@@ -1,3 +1,4 @@
+import type { ColorValue } from 'react-native';
 import { Tabs } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { Icon, type IconName } from '@/components/Icon';
@@ -8,8 +9,8 @@ export default function CustomerTabsLayout() {
   const theme = useTheme();
 
   function renderIcon(name: IconName) {
-    return function TabIcon({ color, size }: { color: string; size: number }) {
-      return <Icon name={name} size={size} colorHex={color} />;
+    return function TabIcon({ color, size }: { color: ColorValue; size: number }) {
+      return <Icon name={name} size={size} colorHex={color as string} />;
     };
   }
 
