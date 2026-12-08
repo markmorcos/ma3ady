@@ -65,7 +65,7 @@
   },
   "devDependencies": {
     "@iarna/toml": "^2.2.5",
-    "@testing-library/react-native": "^13.3.3",
+    "@testing-library/react-native": "^14.1.1",
     "@types/jest": "30.0.0",
     "@types/node": "^26.6.11",
     "@types/pg": "^8.23.1",
