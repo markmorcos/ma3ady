@@ -8,6 +8,44 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # Versions pinned by the Expo SDK (expo/bundledNativeModules.json). They move
+    # together, with `npx expo install --fix` during an SDK upgrade; a single bump
+    # mixes native modules from different SDKs and can crash the app at startup.
+    # react-test-renderer follows the app's react. react/react-dom are shared with
+    # marketing/ and stay in the framework group.
+    ignore:
+      - dependency-name: "expo"
+      - dependency-name: "@expo/dom-webview"
+      - dependency-name: "@expo/metro-runtime"
+      - dependency-name: "@react-native-async-storage/async-storage"
+      - dependency-name: "@react-native-community/datetimepicker"
+      - dependency-name: "eslint-config-expo"
+      - dependency-name: "expo-auth-session"
+      - dependency-name: "expo-clipboard"
+      - dependency-name: "expo-constants"
+      - dependency-name: "expo-crypto"
+      - dependency-name: "expo-dev-client"
+      - dependency-name: "expo-device"
+      - dependency-name: "expo-file-system"
+      - dependency-name: "expo-linking"
+      - dependency-name: "expo-localization"
+      - dependency-name: "expo-notifications"
+      - dependency-name: "expo-router"
+      - dependency-name: "expo-secure-store"
+      - dependency-name: "expo-sharing"
+      - dependency-name: "expo-splash-screen"
+      - dependency-name: "expo-updates"
+      - dependency-name: "expo-web-browser"
+      - dependency-name: "jest-expo"
+      - dependency-name: "react-native"
+      - dependency-name: "react-native-gesture-handler"
+      - dependency-name: "react-native-reanimated"
+      - dependency-name: "react-native-safe-area-context"
+      - dependency-name: "react-native-screens"
+      - dependency-name: "react-native-svg"
+      - dependency-name: "react-native-web"
+      - dependency-name: "react-native-worklets"
+      - dependency-name: "react-test-renderer"
     groups:
       framework:
         patterns:
