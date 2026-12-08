@@ -25,7 +25,7 @@ migrate-new: ## Create a new sequentially-numbered migration. Usage: make migrat
 	echo "Created $$file"
 
 migrate-up: ## Apply migrations to local Supabase
-	pnpm exec supabase db push --local
+	pnpm exec supabase db push
 
 LOCAL_DB_URL := postgresql://postgres:postgres@127.0.0.1:54322/postgres
 
@@ -44,7 +44,7 @@ seed-play-review: _require-ref ## Seed the play-review tenant w/ services + appo
 		if [ "$$ans" != "y" ] && [ "$$ans" != "Y" ]; then echo "Aborted."; exit 1; fi; \
 	fi
 	@pnpm exec supabase link --project-ref $(SUPABASE_PROJECT_REF) >/dev/null
-	@pnpm exec supabase db query --linked --file supabase/play-review-seed.sql
+	@pnpm exec supabase db query --remote --file supabase/play-review-seed.sql
 
 test-db: ## Run all SQL-based DB tests. Requires local Supabase to be up.
 	psql "$(LOCAL_DB_URL)" -v ON_ERROR_STOP=1 -f supabase/tests/tenancy.test.sql
@@ -154,7 +154,7 @@ deploy-migrations: _require-ref ## Push migrations: make deploy-migrations PROJE
 	@echo "Linking to $(SUPABASE_PROJECT_REF)"
 	@pnpm exec supabase link --project-ref $(SUPABASE_PROJECT_REF)
 	@echo "Pushing migrations to $(SUPABASE_PROJECT_REF)"
-	@pnpm exec supabase db push
+	@pnpm exec supabase db push --remote
 
 deploy-functions: _require-ref ## Deploy Edge Functions: make deploy-functions PROJECT=preview|prod
 	@$(MAKE) -s _confirm-prod
