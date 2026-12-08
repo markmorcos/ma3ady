@@ -11,8 +11,8 @@ describe('<Time>', () => {
     useSessionPrefsStore.getState().resetSessionPrefs();
   });
 
-  it('renders the value in the tenant timezone for public-booking by default', () => {
-    const { getByText } = render(
+  it('renders the value in the tenant timezone for public-booking by default', async () => {
+    const { getByText } = await render(
       wrap(
         <Time
           value="2026-06-15T12:00:00.000Z"
@@ -26,9 +26,9 @@ describe('<Time>', () => {
     expect(getByText('14:00')).toBeTruthy();
   });
 
-  it('honors the session override for public-booking', () => {
+  it('honors the session override for public-booking', async () => {
     useSessionPrefsStore.getState().setDisplayTimezoneOverride('America/Los_Angeles');
-    const { getByText } = render(
+    const { getByText } = await render(
       wrap(
         <Time
           value="2026-06-15T12:00:00.000Z"
@@ -42,10 +42,10 @@ describe('<Time>', () => {
     expect(getByText('05:00')).toBeTruthy();
   });
 
-  it('renders DST spring-forward day correctly for Berlin', () => {
+  it('renders DST spring-forward day correctly for Berlin', async () => {
     // 2026-03-29 02:30 Berlin local does not exist (skipped). The IANA expectation:
     // an instant 01:30 UTC on that day is 03:30 Berlin (after the jump).
-    const { getByText } = render(
+    const { getByText } = await render(
       wrap(
         <Time
           value="2026-03-29T01:30:00.000Z"
@@ -58,8 +58,8 @@ describe('<Time>', () => {
     expect(getByText('03:30')).toBeTruthy();
   });
 
-  it('honors the admin override on admin surfaces', () => {
-    const { getByText } = render(
+  it('honors the admin override on admin surfaces', async () => {
+    const { getByText } = await render(
       wrap(
         <Time
           value="2026-06-15T12:00:00.000Z"

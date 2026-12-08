@@ -7,8 +7,8 @@ import { useTenantStore } from '@/state/tenantStore';
 
 const STUB_SESSION = { user: { id: 'u1' } } as unknown as Session;
 
-function resetStores() {
-  act(() => {
+async function resetStores() {
+  await act(() => {
     useAppStore.setState({ bootPhase: 'config', bootError: null });
     useAuthStore.setState({ session: null, profile: null, loading: false });
     useTenantStore.setState({ tenants: [], currentTenantId: null, loading: false });
@@ -18,55 +18,55 @@ function resetStores() {
 describe('useBootGate', () => {
   beforeEach(resetStores);
 
-  it('returns false while the boot sequence is still running', () => {
-    act(() => useAppStore.setState({ bootPhase: 'auth' }));
-    const { result } = renderHook(() => useBootGate());
+  it('returns false while the boot sequence is still running', async () => {
+    await act(() => useAppStore.setState({ bootPhase: 'auth' }));
+    const { result } = await renderHook(() => useBootGate());
     expect(result.current).toBe(false);
   });
 
-  it('returns true once bootPhase reaches `ready`', () => {
-    act(() => useAppStore.setState({ bootPhase: 'ready' }));
-    const { result } = renderHook(() => useBootGate());
+  it('returns true once bootPhase reaches `ready`', async () => {
+    await act(() => useAppStore.setState({ bootPhase: 'ready' }));
+    const { result } = await renderHook(() => useBootGate());
     expect(result.current).toBe(true);
   });
 
-  it('also accepts `degraded` and `misconfigured` as boot-settled', () => {
-    const { result, rerender } = renderHook(() => useBootGate());
-    act(() => useAppStore.setState({ bootPhase: 'degraded' }));
-    rerender(undefined);
+  it('also accepts `degraded` and `misconfigured` as boot-settled', async () => {
+    const { result, rerender } = await renderHook(() => useBootGate());
+    await act(() => useAppStore.setState({ bootPhase: 'degraded' }));
+    await rerender(undefined);
     expect(result.current).toBe(true);
-    act(() => useAppStore.setState({ bootPhase: 'misconfigured' }));
-    rerender(undefined);
+    await act(() => useAppStore.setState({ bootPhase: 'misconfigured' }));
+    await rerender(undefined);
     expect(result.current).toBe(true);
   });
 
-  it('stays false while session is present but tenants are loading', () => {
-    act(() => {
+  it('stays false while session is present but tenants are loading', async () => {
+    await act(() => {
       useAppStore.setState({ bootPhase: 'ready' });
       useAuthStore.setState({ session: STUB_SESSION });
       useTenantStore.setState({ loading: true });
     });
-    const { result } = renderHook(() => useBootGate());
+    const { result } = await renderHook(() => useBootGate());
     expect(result.current).toBe(false);
   });
 
-  it('returns true after tenants finish loading', () => {
-    act(() => {
+  it('returns true after tenants finish loading', async () => {
+    await act(() => {
       useAppStore.setState({ bootPhase: 'ready' });
       useAuthStore.setState({ session: STUB_SESSION });
       useTenantStore.setState({ loading: false });
     });
-    const { result } = renderHook(() => useBootGate());
+    const { result } = await renderHook(() => useBootGate());
     expect(result.current).toBe(true);
   });
 
-  it('does not wait on tenant loading when there is no session (anonymous)', () => {
-    act(() => {
+  it('does not wait on tenant loading when there is no session (anonymous)', async () => {
+    await act(() => {
       useAppStore.setState({ bootPhase: 'ready' });
       useAuthStore.setState({ session: null });
       useTenantStore.setState({ loading: true });
     });
-    const { result } = renderHook(() => useBootGate());
+    const { result } = await renderHook(() => useBootGate());
     expect(result.current).toBe(true);
   });
 });
