@@ -6,7 +6,7 @@
 
 FROM node:26-alpine AS builder
 WORKDIR /app
-RUN corepack enable
+RUN npm install -g pnpm@11.1.1 --no-audit --no-fund
 
 # Workspace manifests first for layer caching.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
