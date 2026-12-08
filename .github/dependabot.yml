@@ -1,0 +1,42 @@
+# Dependabot: security + version updates. No auto-merge — every PR is reviewed.
+# Framework bumps (next/react/react-dom) are grouped separately so they stay visible.
+version: 2
+updates:
+  # pnpm workspace: "/" covers the Expo app and the marketing/ workspace member.
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      framework:
+        patterns:
+          - next
+          - react
+          - react-dom
+          - eslint-config-next
+          - "@next/*"
+      minor-and-patch:
+        update-types:
+          - minor
+          - patch
+        exclude-patterns:
+          - next
+          - react
+          - react-dom
+          - eslint-config-next
+          - "@next/*"
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: docker
+    directories:
+      - /marketing
+      - /web
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
