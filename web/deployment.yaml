@@ -1,4 +1,4 @@
-version: 0.5.0
+version: 0.14.0
 
 namespace: ma3ady
 project: ma3ady-web
@@ -40,7 +40,14 @@ services:
       - name: NODE_ENV
         value: production
 
+    # Chart 0.14 secure defaults apply: non-root (uid 1001; the image is
+    # nginx-unprivileged), read-only root filesystem with a writable /tmp for
+    # nginx's pid/temp files, drop ALL, size small, no service-account token.
+    # Egress: DNS only. It serves a static export; the browser talks to Supabase.
+
     ingress:
       host: app.ma3ady.com
+      # Chart >=0.6.1 adds the www SAN + redirect only when asked (0.5.0 always did).
+      www: true
       path: /
       pathType: Prefix

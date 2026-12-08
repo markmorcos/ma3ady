@@ -1,10 +1,13 @@
-version: 0.12.0
+version: 0.14.0
 
 namespace: ma3ady
 project: ma3ady
 
 services:
   - name: marketing
+    # Held at 0 after the 2026-12-08 compromise until secrets are rotated.
+    # Raise it (and re-enable the push trigger in deploy-marketing.yml) after.
+    replicas: 0
     # Build context is the repo root so the install is pinned by the workspace
     # pnpm-lock.yaml (see marketing/Dockerfile).
     context: .
@@ -23,31 +26,8 @@ services:
       - name: NODE_ENV
         value: production
 
-    # The site never talks to the Kubernetes API.
-    automountServiceAccountToken: false
-    podSecurityContext:
-      runAsNonRoot: true
-      runAsUser: 1001
-      runAsGroup: 1001
-      fsGroup: 1001
-      seccompProfile:
-        type: RuntimeDefault
-    securityContext:
-      allowPrivilegeEscalation: false
-      readOnlyRootFilesystem: true
-      privileged: false
-      capabilities:
-        drop: [ALL]
-    # Writable scratch only; the image filesystem is read-only.
-    volumes:
-      - name: tmp
-        mountPath: /tmp
-        emptyDir:
-          sizeLimit: 64Mi
-      - name: next-cache
-        mountPath: /app/marketing/.next/cache
-        emptyDir:
-          sizeLimit: 256Mi
+    # Chart 0.14 secure defaults apply (non-root, read-only root, drop ALL, /tmp,
+    # size small, egress DNS-only); below are only this service's differences.
     resources:
       requests:
         cpu: 25m
@@ -55,23 +35,9 @@ services:
       limits:
         cpu: 500m
         memory: 384Mi
+    writable:
+      /app/marketing/.next/cache: 256Mi
 
-    # Egress default-deny. The site is fully static/self-contained: no
-    # database, no third-party API calls at runtime. DNS only.
-    networkPolicy:
-      egress:
-        - to:
-            - namespaceSelector:
-                matchLabels:
-                  kubernetes.io/metadata.name: kube-system
-              podSelector:
-                matchLabels:
-                  k8s-app: kube-dns
-          ports:
-            - port: 53
-              protocol: UDP
-            - port: 53
-              protocol: TCP
 
     ingress:
       host: ma3ady.com
