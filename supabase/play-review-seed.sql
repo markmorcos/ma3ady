@@ -13,7 +13,7 @@
 -- Apply with the Supabase CLI once linked to the production project:
 --
 --   pnpm exec supabase link --project-ref <prod-ref>
---   pnpm exec supabase db query --linked --file supabase/play-review-seed.sql
+--   pnpm exec supabase db query --remote --file supabase/play-review-seed.sql
 --
 -- Or paste into Supabase Studio → SQL Editor → Run.
 --
@@ -23,7 +23,7 @@
 --   SUPABASE_PROJECT_REF=<prod-ref> make seed-play-review
 
 -- Note: no `\set ON_ERROR_STOP on` — that's a psql meta-command and the
--- Management API endpoint behind `supabase db query --linked` rejects it
+-- Management API endpoint behind `supabase db query --remote` rejects it
 -- with `syntax error at or near "\"`. The wrapping BEGIN/COMMIT plus the
 -- exception semantics of the `do $$` block give the same fail-and-
 -- rollback guarantee.

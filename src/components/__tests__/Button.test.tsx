@@ -7,23 +7,23 @@ function withTheme(node: React.ReactElement) {
 }
 
 describe('<Button>', () => {
-  it.each(['primary', 'secondary', 'ghost'] as const)('renders the %s variant', (variant) => {
-    const { toJSON } = render(withTheme(<Button label="OK" variant={variant} />));
+  it.each(['primary', 'secondary', 'ghost'] as const)('renders the %s variant', async (variant) => {
+    const { toJSON } = await render(withTheme(<Button label="OK" variant={variant} />));
     expect(toJSON()).toMatchSnapshot();
   });
 
-  it('renders the loading state', () => {
-    const { toJSON } = render(withTheme(<Button label="Save" variant="primary" loading />));
+  it('renders the loading state', async () => {
+    const { toJSON } = await render(withTheme(<Button label="Save" variant="primary" loading />));
     expect(toJSON()).toMatchSnapshot();
   });
 
-  it('renders the disabled state', () => {
-    const { toJSON } = render(withTheme(<Button label="Save" variant="primary" disabled />));
+  it('renders the disabled state', async () => {
+    const { toJSON } = await render(withTheme(<Button label="Save" variant="primary" disabled />));
     expect(toJSON()).toMatchSnapshot();
   });
 
-  it('honors min hit-target size for the small variant', () => {
-    const { getByText } = render(withTheme(<Button label="OK" size="sm" />));
+  it('honors min hit-target size for the small variant', async () => {
+    const { getByText } = await render(withTheme(<Button label="OK" size="sm" />));
     const node = getByText('OK');
     // The Pressable is the parent of parent (Text → row View → Pressable). Check Pressable style.
     let pressable = node.parent;
