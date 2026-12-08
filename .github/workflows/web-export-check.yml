@@ -37,7 +37,7 @@ jobs:
       EXPO_PUBLIC_SUPABASE_URL: http://placeholder.invalid
       EXPO_PUBLIC_SUPABASE_ANON_KEY: placeholder
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: markmorcos/build-tooling/.github/actions/setup-expo@main
         with:
           setup-android: 'false'
