@@ -4,9 +4,9 @@
 # Build context MUST be the repo root (not `web/`) because `pnpm expo export`
 # needs `app/`, `src/`, `assets/`, and the root `package.json` / `app.json`.
 
-FROM node:22-alpine AS builder
+FROM node:26-alpine AS builder
 WORKDIR /app
-RUN corepack enable
+RUN npm install -g pnpm@11.1.1 --no-audit --no-fund
 
 # Workspace manifests first for layer caching.
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
