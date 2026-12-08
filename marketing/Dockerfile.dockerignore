@@ -1,0 +1,10 @@
+# Used by BuildKit for `-f marketing/Dockerfile` (root build context).
+# Allowlist: send only the workspace manifests and the marketing sources.
+*
+!package.json
+!pnpm-lock.yaml
+!pnpm-workspace.yaml
+!marketing
+marketing/node_modules
+marketing/.next
+marketing/**/__tests__

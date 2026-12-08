@@ -1,13 +1,17 @@
-version: 0.5.0
+version: 0.12.0
 
 namespace: ma3ady-preview
 project: ma3ady
 
 services:
   - name: marketing
-    context: marketing
+    # Build context is the repo root so the install is pinned by the workspace
+    # pnpm-lock.yaml (see marketing/Dockerfile).
+    context: .
+    dockerfile: marketing/Dockerfile
     image: ghcr.io/markmorcos/ma3ady-marketing
     port: 8080
+
 
     buildArgs:
       - name: NEXT_PUBLIC_WEB_APP_HOST
@@ -19,7 +23,59 @@ services:
       - name: NODE_ENV
         value: production
 
+    # The site never talks to the Kubernetes API.
+    automountServiceAccountToken: false
+    podSecurityContext:
+      runAsNonRoot: true
+      runAsUser: 1001
+      runAsGroup: 1001
+      fsGroup: 1001
+      seccompProfile:
+        type: RuntimeDefault
+    securityContext:
+      allowPrivilegeEscalation: false
+      readOnlyRootFilesystem: true
+      privileged: false
+      capabilities:
+        drop: [ALL]
+    # Writable scratch only; the image filesystem is read-only.
+    volumes:
+      - name: tmp
+        mountPath: /tmp
+        emptyDir:
+          sizeLimit: 64Mi
+      - name: next-cache
+        mountPath: /app/marketing/.next/cache
+        emptyDir:
+          sizeLimit: 256Mi
+    resources:
+      requests:
+        cpu: 25m
+        memory: 96Mi
+      limits:
+        cpu: 500m
+        memory: 384Mi
+
+    # Egress default-deny. The site is fully static/self-contained: no
+    # database, no third-party API calls at runtime. DNS only.
+    networkPolicy:
+      egress:
+        - to:
+            - namespaceSelector:
+                matchLabels:
+                  kubernetes.io/metadata.name: kube-system
+              podSelector:
+                matchLabels:
+                  k8s-app: kube-dns
+          ports:
+            - port: 53
+              protocol: UDP
+            - port: 53
+              protocol: TCP
+
     ingress:
       host: preview.ma3ady.com
+      # Chart >=0.6.1 made the www SAN + redirect opt-in; keep the previous behaviour.
+      www: true
       path: /
       pathType: Prefix
